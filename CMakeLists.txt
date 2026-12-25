@@ -51,6 +51,23 @@ install(CODE [[
         COMMAND_ERROR_IS_FATAL ANY)
 ]])
 
+# EAC Bypass System
+add_subdirectory(src/eac)
+
+# Add EAC window to UI
+target_sources(info_ui PRIVATE
+    src/eac/EacWindow.cpp
+    src/eac/EacConfig.cpp
+)
+
+# Link EAC libraries
+target_link_libraries(info_ui PRIVATE eac_spoof eac_context)
+
+# Driver build (ring0)
+if(ENABLE_DRIVER_BUILD)
+    add_subdirectory(ring0/EacHooker)
+endif()
+
 include(CTest)
 if(BUILD_TESTING)
     add_executable(InventoryTests tests/InventoryTests.cpp)
