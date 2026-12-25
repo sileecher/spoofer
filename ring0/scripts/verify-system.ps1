@@ -94,7 +94,7 @@ Write-Host "[2/6] Checking CMake..." -ForegroundColor Yellow
 
 if (Get-Command cmake -ErrorAction SilentlyContinue) {
     $cmakeVersion = cmake --version | Select-Object -First 1
-    $versionNum = $cmakeVersion -replace "[^0-9.]" -split "\." | Select-Object -First 2 -ExpandProperty ToString
+    $versionNum = ($cmakeVersion -replace "[^0-9.]" -split "\.")[0..1] -join "."
     Add-Result "Passed" "CMake" "Installed" "$cmakeVersion"
     
     if ([version]$versionNum -ge [version]"3.20") {
@@ -112,7 +112,7 @@ Write-Host "[3/6] Checking Visual Studio..." -ForegroundColor Yellow
 
 $vswherePath = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 if (Test-Path $vswherePath) {
-    $vsInstances = & $vswherePath -products * -version [16,)
+    $vsInstances = & $vswherePath -products * -version "[16,)"
     
     if ($vsInstances) {
         $vsCount = ($vsInstances | Measure-Object).Count

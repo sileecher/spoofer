@@ -33,7 +33,7 @@ Write-Host "[+] Checking prerequisites..." -ForegroundColor Cyan
 # Check for Visual Studio Build Tools
 $vswherePath = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 if (Test-Path $vswherePath) {
-    $vsInstances = & $vswherePath -products * -version [16,)
+    $vsInstances = & $vswherePath -products * -version "[16,)"
     if ($vsInstances) {
         Write-Host "[+] Visual Studio Build Tools found" -ForegroundColor Green
     } else {
@@ -69,7 +69,12 @@ New-Item -ItemType Directory -Path $BinDir -Force | Out-Null
 New-Item -ItemType Directory -Path $DriverDir -Force | Out-Null
 
 # Build using MSBuild
-$msbuildPath = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.Component.MSBuild -find MSBuild\Current\Bin\MSBuild.exe
+$vswherePath = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+if (Test-Path $vswherePath) {
+    $msbuildPath = & $vswherePath -latest -products * -requires Microsoft.Component.MSBuild -find MSBuild\Current\Bin\MSBuild.exe
+} else {
+    $msbuildPath = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\2022\BuildTools\MSBuild\Current\Bin\MSBuild.exe"
+}
 
 if (Test-Path $msbuildPath) {
     Write-Host "[+] Building solution: $SolutionPath" -ForegroundColor Green
@@ -88,7 +93,7 @@ if (Test-Path $msbuildPath) {
         exit $LASTEXITCODE
     }
 } else {
-    Write-Host "[!] MSBuild not found" -ForegroundColor Yellow
+    Write-Host "[!] MSBuild not found at $msbuildPath" -ForegroundColor Yellow
 }
 
 # Copy driver files to output
