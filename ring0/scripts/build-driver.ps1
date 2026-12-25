@@ -69,23 +69,41 @@ New-Item -ItemType Directory -Path $BinDir -Force | Out-Null
 New-Item -ItemType Directory -Path $DriverDir -Force | Out-Null
 
 # Build using MSBuild
+# Try to find MSBuild using vswhere first
 $vswherePath = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 $msbuildPath = $null
 
 if (Test-Path $vswherePath) {
+    # vswhere'dan MSBuild yolu al - output string veya array olabilir
     $vsInstances = & $vswherePath -latest -products * -requires Microsoft.Component.MSBuild -find MSBuild\Current\Bin\MSBuild.exe
-    if ($vsInstances -and $vsInstances -is [string]) {
-        $msbuildPath = $vsInstances
+    
+    if ($vsInstances) {
+        # vswhere string veya array döndürebilir
+        if ($vsInstances -is [string]) {
+            $msbuildPath = $vsInstances
+        } elseif ($vsInstances -is [array] -and $vsInstances.Count -gt 0) {
+            $msbuildPath = $vsInstances[0]
+        }
     }
-} else {
-    Write-Host "[!] vswhere.exe not found, using default MSBuild path" -ForegroundColor Yellow
 }
 
-# Fallback MSBuild path
+# Fallback MSBuild path - localindeki doğru yere göre
 if (-not $msbuildPath -or -not (Test-Path $msbuildPath)) {
-    $msbuildPath = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\2022\BuildTools\MSBuild\Current\Bin\MSBuild.exe"
-    if (-not (Test-Path $msbuildPath)) {
-        $msbuildPath = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\MSBuild.exe"
+    Write-Host "[!] vswhere returned null or path not found, trying fallback paths..." -ForegroundColor Yellow
+    
+    # Fallback yolları - sırayla dene
+    $fallbackPaths = @(
+        "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\MSBuild\Current\Bin\MSBuild.exe",
+        "C:\Program Files (x86)\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\MSBuild.exe",
+        "C:\Program Files (x86)\Microsoft Visual Studio\2022\Professional\MSBuild\Current\Bin\MSBuild.exe"
+    )
+    
+    foreach ($path in $fallbackPaths) {
+        if (Test-Path $path) {
+            $msbuildPath = $path
+            Write-Host "[+] Found MSBuild at fallback: $path" -ForegroundColor Green
+            break
+        }
     }
 }
 
@@ -104,11 +122,12 @@ if (Test-Path $msbuildPath) {
     if ($LASTEXITCODE -eq 0) {
         Write-Host "[+] Build successful" -ForegroundColor Green
     } else {
-        Write-Host "[!] Build failed" -ForegroundColor Red
+        Write-Host "[!] Build failed (Exit code: $LASTEXITCODE)" -ForegroundColor Red
         exit $LASTEXITCODE
     }
 } else {
-    Write-Host "[!] MSBuild not found at $msbuildPath" -ForegroundColor Yellow
+    Write-Host "[!] MSBuild not found - build skipped" -ForegroundColor Yellow
+    Write-Host "[!] You can manually build using: msbuild $SolutionPath /p:Configuration=$Configuration /p:Platform=$Platform" -ForegroundColor Yellow
 }
 
 # Copy driver files to output
