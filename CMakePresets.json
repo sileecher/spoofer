@@ -1,0 +1,31 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": { "major": 3, "minor": 21, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "release",
+      "displayName": "Windows x64 · Qt 6.12 · MinGW",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/qt-release",
+      "environment": {
+        "PATH": "D:/DevTools/Cpp/Qt/6.12.1/mingw_64/bin;D:/DevTools/Cpp/Qt/Tools/mingw1510_64/bin;D:/DevTools/Cpp/Ninja;$penv{PATH}"
+      },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_CXX_COMPILER": "D:/DevTools/Cpp/Qt/Tools/mingw1510_64/bin/g++.exe",
+        "CMAKE_PREFIX_PATH": "D:/DevTools/Cpp/Qt/6.12.1/mingw_64",
+        "BUILD_TESTING": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "release", "configurePreset": "release" }
+  ],
+  "testPresets": [
+    {
+      "name": "release",
+      "configurePreset": "release",
+      "output": { "outputOnFailure": true }
+    }
+  ]
+}
