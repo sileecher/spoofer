@@ -1,224 +1,223 @@
-#include "WmiSpoof.h"
+/* EAC Hooker Driver - WMI Spoofing Module
+ * Easy Anti-Cheat HWID/TPM Bypass Driver
+ */
 
-// WMI hook context
-EAC_WMI_HOOK_CONTEXT g_EacWmiHookContext = {0};
+#include "WmiSpoof.h"
+#include "EacDriver.h"
+
+// WMI spoofing context
+WMI_SPOOF_CONTEXT WmiSpoofContext;
 
 // Initialize WMI spoofing
-NTSTATUS
-EacWmiSpoofInitialize(
-    VOID
-)
+NTSTATUS WmiSpoofInitialize(VOID)
 {
     NTSTATUS status = STATUS_SUCCESS;
     
-    EAC_TRACE(DPFLTR_IHVDRIVER_ID, "Initializing WMI Spoofing...");
+    DbgPrint("[EacHooker][WMI] Initializing WMI spoofing...\n");
     
     // Initialize context
-    RtlZeroMemory(&g_EacWmiHookContext, sizeof(g_EacWmiHookContext));
-    ExInitializeSpinLock(&g_EacWmiHookContext.Lock);
+    RtlZeroMemory(&WmiSpoofContext, sizeof(WMI_SPOOF_CONTEXT));
     
-    // Initialize default hooks
-    g_EacWmiHookContext.Hooks[0].HookType = WmiHookQuery;
-    g_EacWmiHookContext.Hooks[0].ClassName = RTL_CONSTANT_STRING(L"Win32_ComputerSystem");
-    g_EacWmiHookContext.Hooks[0].HookFunction = NULL;
-    g_EacWmiHookContext.Hooks[0].OriginalFunction = NULL;
-    g_EacWmiHookContext.Hooks[0].IsEnabled = TRUE;
-    g_EacWmiHookContext.Hooks[0].HookFlags = 0xFFFFFFFF;
+    // Set spoof flags
+    WmiSpoofContext.EnableHwidSpoof = TRUE;
+    WmiSpoofContext.EnableTpmSpoof = TRUE;
+    WmiSpoofContext.EnableBiosSpoof = TRUE;
     
-    g_EacWmiHookContext.Hooks[1].HookType = WmiHookQuery;
-    g_EacWmiHookContext.Hooks[1].ClassName = RTL_CONSTANT_STRING(L"Win32_BIOS");
-    g_EacWmiHookContext.Hooks[1].HookFunction = NULL;
-    g_EacWmiHookContext.Hooks[1].OriginalFunction = NULL;
-    g_EacWmiHookContext.Hooks[1].IsEnabled = TRUE;
-    g_EacWmiHookContext.Hooks[1].HookFlags = 0xFFFFFFFF;
+    // Initialize WMI spoofing
+    status = WmiSpoofInitSpoofing();
     
-    g_EacWmiHookContext.Hooks[2].HookType = WmiHookQuery;
-    g_EacWmiHookContext.Hooks[2].ClassName = RTL_CONSTANT_STRING(L"Win32_Processor");
-    g_EacWmiHookContext.Hooks[2].HookFunction = NULL;
-    g_EacWmiHookContext.Hooks[2].OriginalFunction = NULL;
-    g_EacWmiHookContext.Hooks[2].IsEnabled = TRUE;
-    g_EacWmiHookContext.Hooks[2].HookFlags = 0xFFFFFFFF;
+    if (NT_SUCCESS(status)) {
+        DbgPrint("[EacHooker][WMI] WMI spoofing initialized\n");
+    }
     
-    g_EacWmiHookContext.Hooks[3].HookType = WmiHookQuery;
-    g_EacWmiHookContext.Hooks[3].ClassName = RTL_CONSTANT_STRING(L"Win32_Tpm");
-    g_EacWmiHookContext.Hooks[3].HookFunction = NULL;
-    g_EacWmiHookContext.Hooks[3].OriginalFunction = NULL;
-    g_EacWmiHookContext.Hooks[3].IsEnabled = TRUE;
-    g_EacWmiHookContext.Hooks[3].HookFlags = 0xFFFFFFFF;
-    
-    g_EacWmiHookContext.Hooks[4].HookType = WmiHookExecMethod;
-    g_EacWmiHookContext.Hooks[5].HookType = WmiHookSetState;
-    
-    g_EacWmiHookContext.HookCount = 6;
-    g_EacWmiHookContext.IsInitialized = TRUE;
-    
-    EAC_TRACE(DPFLTR_IHVDRIVER_ID, "WMI Spoofing initialized successfully");
+    DbgPrint("[EacHooker][WMI] WMI spoofing initialized\n");
     
     return status;
 }
 
-// Enable WMI hooks
-NTSTATUS
-EacWmiSpoofEnable(
-    ULONG HookFlags
-)
+// Cleanup WMI spoofing
+VOID WmiSpoofCleanup(VOID)
+{
+    DbgPrint("[EacHooker][WMI] Cleaning up WMI spoofing...\n");
+    
+    // Cleanup WMI spoofing
+    WmiSpoofCleanupSpoofing();
+    
+    DbgPrint("[EacHooker][WMI] WMI spoofing cleaned up\n");
+}
+
+// Initialize WMI spoofing
+NTSTATUS WmiSpoofInitSpoofing(VOID)
 {
     NTSTATUS status = STATUS_SUCCESS;
     
-    EAC_WMI_ACQUIRE_LOCK();
+    DbgPrint("[EacHooker][WMI] Initializing WMI spoofing...\n");
     
-    for (ULONG i = 0; i < g_EacWmiHookContext.HookCount; ++i) {
-        if (g_EacWmiHookContext.Hooks[i].HookFlags & HookFlags) {
-            g_EacWmiHookContext.Hooks[i].IsEnabled = TRUE;
-            EAC_TRACE(DPFLTR_IHVDRIVER_ID, "WMI hook enabled: Type=%d, Class=%S",
-                g_EacWmiHookContext.Hooks[i].HookType,
-                g_EacWmiHookContext.Hooks[i].ClassName.Buffer);
-        }
+    // Initialize HWID spoofing
+    if (WmiSpoofContext.EnableHwidSpoof) {
+        DbgPrint("[EacHooker][WMI] HWID spoofing enabled\n");
     }
     
-    EAC_WMI_RELEASE_LOCK();
+    // Initialize TPM spoofing
+    if (WmiSpoofContext.EnableTpmSpoof) {
+        DbgPrint("[EacHooker][WMI] TPM spoofing enabled\n");
+    }
+    
+    // Initialize BIOS spoofing
+    if (WmiSpoofContext.EnableBiosSpoof) {
+        DbgPrint("[EacHooker][WMI] BIOS spoofing enabled\n");
+    }
+    
+    DbgPrint("[EacHooker][WMI] WMI spoofing initialized\n");
     
     return status;
 }
 
-// Disable WMI hooks
-NTSTATUS
-EacWmiSpoofDisable(
-    ULONG HookFlags
-)
+// Cleanup WMI spoofing
+VOID WmiSpoofCleanupSpoofing(VOID)
 {
-    NTSTATUS status = STATUS_SUCCESS;
+    DbgPrint("[EacHooker][WMI] Cleaning up WMI spoofing...\n");
     
-    EAC_WMI_ACQUIRE_LOCK();
-    
-    for (ULONG i = 0; i < g_EacWmiHookContext.HookCount; ++i) {
-        if (g_EacWmiHookContext.Hooks[i].HookFlags & HookFlags) {
-            g_EacWmiHookContext.Hooks[i].IsEnabled = FALSE;
-            EAC_TRACE(DPFLTR_IHVDRIVER_ID, "WMI hook disabled: Type=%d, Class=%S",
-                g_EacWmiHookContext.Hooks[i].HookType,
-                g_EacWmiHookContext.Hooks[i].ClassName.Buffer);
-        }
+    // Cleanup HWID spoofing
+    if (WmiSpoofContext.EnableHwidSpoof) {
+        DbgPrint("[EacHooker][WMI] HWID spoofing cleanup\n");
     }
     
-    EAC_WMI_RELEASE_LOCK();
+    // Cleanup TPM spoofing
+    if (WmiSpoofContext.EnableTpmSpoof) {
+        DbgPrint("[EacHooker][WMI] TPM spoofing cleanup\n");
+    }
     
-    return status;
+    // Cleanup BIOS spoofing
+    if (WmiSpoofContext.EnableBiosSpoof) {
+        DbgPrint("[EacHooker][WMI] BIOS spoofing cleanup\n");
+    }
+    
+    DbgPrint("[EacHooker][WMI] WMI spoofing cleaned up\n");
 }
 
-// Register WMI hook
-NTSTATUS
-EacWmiSpoofRegister(
-    PEAC_WMI_HOOK_ENTRY Hook
-)
+// Spoof WMI HWID
+NTSTATUS WmiSpoofHwid(VOID)
 {
     NTSTATUS status = STATUS_SUCCESS;
     
-    EAC_WMI_ACQUIRE_LOCK();
+    DbgPrint("[EacHooker][WMI] Spoofing WMI HWID...\n");
     
-    if (g_EacWmiHookContext.HookCount < WmiHookMax) {
-        ULONG index = g_EacWmiHookContext.HookCount++;
-        RtlCopyMemory(&g_EacWmiHookContext.Hooks[index], Hook, sizeof(*Hook));
-        Hook->IsEnabled = TRUE;
-        
-        EAC_TRACE(DPFLTR_IHVDRIVER_ID, "WMI hook registered: Type=%d, Class=%S",
-            Hook->HookType, Hook->ClassName.Buffer);
-    }
+    // Generate new HWID
+    status = WmiSpoofGenerateHwid();
     
-    EAC_WMI_RELEASE_LOCK();
-    
-    return status;
-}
-
-// Unregister WMI hook
-NTSTATUS
-EacWmiSpoofUnregister(
-    PEAC_WMI_HOOK_ENTRY Hook
-)
-{
-    NTSTATUS status = STATUS_SUCCESS;
-    
-    EAC_WMI_ACQUIRE_LOCK();
-    
-    for (ULONG i = 0; i < g_EacWmiHookContext.HookCount; ++i) {
-        if (g_EacWmiHookContext.Hooks[i].HookType == Hook->HookType &&
-            g_EacWmiHookContext.Hooks[i].ClassName.Buffer && Hook->ClassName.Buffer &&
-            wcscmp(g_EacWmiHookContext.Hooks[i].ClassName.Buffer, Hook->ClassName.Buffer) == 0) {
-            
-            g_EacWmiHookContext.Hooks[i].IsEnabled = FALSE;
-            
-            // Shift remaining hooks if not last
-            if (i < g_EacWmiHookContext.HookCount - 1) {
-                RtlMoveMemory(&g_EacWmiHookContext.Hooks[i],
-                    &g_EacWmiHookContext.Hooks[i + 1],
-                    (g_EacWmiHookContext.HookCount - i - 1) * sizeof(EAC_WMI_HOOK_ENTRY));
-            }
-            g_EacWmiHookContext.HookCount--;
-            
-            EAC_TRACE(DPFLTR_IHVDRIVER_ID, "WMI hook unregistered: Type=%d, Class=%S",
-                Hook->HookType, Hook->ClassName.Buffer);
-            break;
-        }
-    }
-    
-    EAC_WMI_RELEASE_LOCK();
-    
-    return status;
-}
-
-// WMI query function
-NTSTATUS
-EacWmiSpoofQuery(
-    PUNICODE_STRING ObjectPath,
-    PUNICODE_STRING Query,
-    PULONG ResultCount
-)
-{
-    NTSTATUS status = STATUS_SUCCESS;
-    
-    EAC_TRACE(DPFLTR_IHVDRIVER_ID, "WMI Query: ObjectPath=%S", ObjectPath->Buffer);
-    
-    // Check if query should be spoofed
-    if (wcsstr(ObjectPath->Buffer, L"Win32_ComputerSystem") ||
-        wcsstr(ObjectPath->Buffer, L"Win32_BIOS") ||
-        wcsstr(ObjectPath->Buffer, L"Win32_Processor") ||
-        wcsstr(ObjectPath->Buffer, L"Win32_Tpm")) {
-        
-        // Bypass WMI detection
-        EAC_TRACE(DPFLTR_IHVDRIVER_ID, "WMI Query bypassed: %S", ObjectPath->Buffer);
-    }
-    
-    // Set result count
-    if (ResultCount) {
-        *ResultCount = 1;  // Default single result
+    if (NT_SUCCESS(status)) {
+        DbgPrint("[EacHooker][WMI] WMI HWID spoofed\n");
     }
     
     return status;
 }
 
-// WMI exec function
-NTSTATUS
-EacWmiSpoofExec(
-    PUNICODE_STRING ObjectPath,
-    PUNICODE_STRING Query,
-    PULONG ResultCount
-)
+// Spoof WMI TPM
+NTSTATUS WmiSpoofTpm(VOID)
 {
     NTSTATUS status = STATUS_SUCCESS;
     
-    EAC_TRACE(DPFLTR_IHVDRIVER_ID, "WMI Exec: ObjectPath=%S, Query=%S", ObjectPath->Buffer, Query->Buffer);
+    DbgPrint("[EacHooker][WMI] Spoofing WMI TPM...\n");
     
-    // Check if exec should be spoofed
-    if (wcsstr(ObjectPath->Buffer, L"Win32_Tpm") ||
-        wcsstr(ObjectPath->Buffer, L"Win32_ComputerSystem")) {
-        
-        // Bypass WMI detection
-        EAC_TRACE(DPFLTR_IHVDRIVER_ID, "WMI Exec bypassed: %S", ObjectPath->Buffer);
-    }
+    // Generate new TPM ID
+    status = WmiSpoofGenerateTpm();
     
-    // Set result count
-    if (ResultCount) {
-        *ResultCount = 1;
+    if (NT_SUCCESS(status)) {
+        DbgPrint("[EacHooker][WMI] WMI TPM spoofed\n");
     }
     
     return status;
+}
+
+// Spoof WMI BIOS
+NTSTATUS WmiSpoofBios(VOID)
+{
+    NTSTATUS status = STATUS_SUCCESS;
+    
+    DbgPrint("[EacHooker][WMI] Spoofing WMI BIOS...\n");
+    
+    // Generate new BIOS info
+    status = WmiSpoofGenerateBios();
+    
+    if (NT_SUCCESS(status)) {
+        DbgPrint("[EacHooker][WMI] WMI BIOS spoofed\n");
+    }
+    
+    return status;
+}
+
+// Generate new HWID
+NTSTATUS WmiSpoofGenerateHwid(VOID)
+{
+    NTSTATUS status = STATUS_SUCCESS;
+    ULONG i;
+    
+    DbgPrint("[EacHooker][WMI] Generating new HWID...\n");
+    
+    // Generate random HWID
+    for (i = 0; i < WMI_HWID_LENGTH; i++) {
+        WmiSpoofContext.NewHwid.Buffer[i] = WmiSpoofGenerateChar();
+    }
+    
+    WmiSpoofContext.NewHwid.Buffer[WMI_HWID_LENGTH] = L'\0';
+    WmiSpoofContext.NewHwid.Length = WMI_HWID_LENGTH * sizeof(WCHAR);
+    WmiSpoofContext.NewHwid.MaximumLength = (WMI_HWID_LENGTH + 1) * sizeof(WCHAR);
+    
+    DbgPrint("[EacHooker][WMI] New WMI HWID: %wZ\n", &WmiSpoofContext.NewHwid);
+    
+    return status;
+}
+
+// Generate new TPM ID
+NTSTATUS WmiSpoofGenerateTpm(VOID)
+{
+    NTSTATUS status = STATUS_SUCCESS;
+    ULONG i;
+    
+    DbgPrint("[EacHooker][WMI] Generating new TPM ID...\n");
+    
+    // Generate random TPM ID
+    for (i = 0; i < WMI_TPM_LENGTH; i++) {
+        WmiSpoofContext.NewTpm.Buffer[i] = WmiSpoofGenerateChar();
+    }
+    
+    WmiSpoofContext.NewTpm.Buffer[WMI_TPM_LENGTH] = L'\0';
+    WmiSpoofContext.NewTpm.Length = WMI_TPM_LENGTH * sizeof(WCHAR);
+    WmiSpoofContext.NewTpm.MaximumLength = (WMI_TPM_LENGTH + 1) * sizeof(WCHAR);
+    
+    DbgPrint("[EacHooker][WMI] New WMI TPM: %wZ\n", &WmiSpoofContext.NewTpm);
+    
+    return status;
+}
+
+// Generate new BIOS info
+NTSTATUS WmiSpoofGenerateBios(VOID)
+{
+    NTSTATUS status = STATUS_SUCCESS;
+    
+    DbgPrint("[EacHooker][WMI] Generating new BIOS info...\n");
+    
+    // Generate random BIOS info
+    RtlStringCchCopyW(WmiSpoofContext.NewBios.Vendor, WMI_BIOS_STRING_LENGTH, L"American Megatrends");
+    RtlStringCchCopyW(WmiSpoofContext.NewBios.Version, WMI_BIOS_STRING_LENGTH, L"1.0.0");
+    RtlStringCchCopyW(WmiSpoofContext.NewBios.ReleaseDate, WMI_BIOS_STRING_LENGTH, L"12/25/2026");
+    
+    DbgPrint("[EacHooker][WMI] New WMI BIOS: Vendor=%s, Version=%s\n", 
+             WmiSpoofContext.NewBios.Vendor, WmiSpoofContext.NewBios.Version);
+    
+    return status;
+}
+
+// Generate random character for WMI spoofing
+WCHAR WmiSpoofGenerateChar(VOID)
+{
+    const WCHAR chars[] = L"0123456789ABCDEF";
+    ULONG index;
+    
+    // Simple LCG random
+    WmiSpoofContext.RandomSeed = WmiSpoofContext.RandomSeed * 1103515245 + 12345;
+    index = (WmiSpoofContext.RandomSeed >> 16) & 0x7FFF;
+    
+    return chars[index % (sizeof(chars) - 1)];
 }

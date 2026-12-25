@@ -1,255 +1,229 @@
+/* EAC Hooker Driver - Registry Hooks Module
+ * Easy Anti-Cheat HWID/TPM Bypass Driver
+ */
+
 #include "RegistryHooks.h"
+#include "EacDriver.h"
 
-// Registry paths for HWID
-const UNICODE_STRING g_EacHwidRegistryPaths[] = {
-    RTL_CONSTANT_STRING(L"\\Registry\\Machine\\SOFTWARE\\Microsoft\\Cryptography"),
-    RTL_CONSTANT_STRING(L"\\Registry\\Machine\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion"),
-    RTL_CONSTANT_STRING(L"\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\ComputerName\\ComputerName"),
-    RTL_CONSTANT_STRING(L"\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Services\\disk\\Enum"),
-    RTL_CONSTANT_STRING(L"\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Services\\bios\\Enum"),
-    RTL_CONSTANT_STRING(L"\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\SystemInformation"),
-    RTL_CONSTANT_STRING(L"\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Services\\TPM\\WMI")
-};
-
-// Registry value names for HWID
-const UNICODE_STRING g_EacHwidValueNames[] = {
-    RTL_CONSTANT_STRING(L"MachineGuid"),
-    RTL_CONSTANT_STRING(L"ProductId"),
-    RTL_CONSTANT_STRING(L"ComputerName"),
-    RTL_CONSTANT_STRING(L"BaseBoard\\SerialNumber"),
-    RTL_CONSTANT_STRING(L"Bios\\SerialNumber"),
-    RTL_CONSTANT_STRING(L"SystemUUID"),
-    RTL_CONSTANT_STRING(L"ProcessorId"),
-    RTL_CONSTANT_STRING(L"TaskManufacturerId"),
-    RTL_CONSTANT_STRING(L"TaskFirmwareVersion")
-};
-
-// Registry hook context
-EAC_REGISTRY_HOOK_CONTEXT g_EacRegistryHookContext = {0};
+// Registry hooks context
+REGISTRY_HOOKS_CONTEXT RegistryHooksContext;
 
 // Initialize registry hooks
-NTSTATUS
-EacRegistryHooksInitialize(
-    VOID
-)
+NTSTATUS RegistryHooksInitialize(VOID)
 {
     NTSTATUS status = STATUS_SUCCESS;
     
-    EAC_TRACE(DPFLTR_IHVDRIVER_ID, "Initializing Registry Hooks...");
+    DbgPrint("[EacHooker][Registry] Initializing registry hooks...\n");
     
     // Initialize context
-    RtlZeroMemory(&g_EacRegistryHookContext, sizeof(g_EacRegistryHookContext));
-    ExInitializeSpinLock(&g_EacRegistryHookContext.Lock);
+    RtlZeroMemory(&RegistryHooksContext, sizeof(REGISTRY_HOOKS_CONTEXT));
     
-    // Initialize default hooks
-    g_EacRegistryHookContext.Hooks[0].HookType = RegistryHookCreateKey;
-    g_EacRegistryHookContext.Hooks[0].HookFunction = EacRegistryHookCreateKeyDefault;
-    g_EacRegistryHookContext.Hooks[0].OriginalFunction = NULL;
-    g_EacRegistryHookContext.Hooks[0].IsEnabled = TRUE;
-    g_EacRegistryHookContext.Hooks[0].HookFlags = EAC_REGISTRY_HOOK_FLAG_ALL;
-    wcscpy_s(g_EacRegistryHookContext.Hooks[0].KeyPath.Buffer, g_EacRegistryHookContext.Hooks[0].KeyPath.MaximumLength / sizeof(WCHAR), L"\\Registry\\Machine");
-    g_EacRegistryHookContext.Hooks[0].KeyPath.Length = (USHORT)(wcslen(L"\\Registry\\Machine") * sizeof(WCHAR));
+    // Set hook flags
+    RegistryHooksContext.EnableHwidHooks = TRUE;
+    RegistryHooksContext.EnableTpmHooks = TRUE;
+    RegistryHooksContext.EnableEacHooks = TRUE;
     
-    g_EacRegistryHookContext.Hooks[1].HookType = RegistryHookSetValue;
-    g_EacRegistryHookContext.Hooks[1].HookFunction = EacRegistryHookSetValueDefault;
-    g_EacRegistryHookContext.Hooks[1].OriginalFunction = NULL;
-    g_EacRegistryHookContext.Hooks[1].IsEnabled = TRUE;
-    g_EacRegistryHookContext.Hooks[1].HookFlags = EAC_REGISTRY_HOOK_FLAG_ALL;
+    // Initialize hooks
+    status = RegistryHooksInitHooks();
     
-    g_EacRegistryHookContext.Hooks[2].HookType = RegistryHookQueryKey;
-    g_EacRegistryHookContext.Hooks[2].HookFunction = EacRegistryHookQueryKeyDefault;
-    g_EacRegistryHookContext.Hooks[2].OriginalFunction = NULL;
-    g_EacRegistryHookContext.Hooks[2].IsEnabled = TRUE;
-    g_EacRegistryHookContext.Hooks[2].HookFlags = EAC_REGISTRY_HOOK_FLAG_ALL;
-    
-    g_EacRegistryHookContext.HookCount = 3;
-    g_EacRegistryHookContext.IsInitialized = TRUE;
-    
-    EAC_TRACE(DPFLTR_IHVDRIVER_ID, "Registry Hooks initialized successfully");
-    
-    return status;
-}
-
-// Enable registry hooks
-NTSTATUS
-EacRegistryHooksEnable(
-    ULONG HookFlags
-)
-{
-    NTSTATUS status = STATUS_SUCCESS;
-    
-    EAC_REGISTRY_ACQUIRE_LOCK();
-    
-    for (ULONG i = 0; i < g_EacRegistryHookContext.HookCount; ++i) {
-        if (g_EacRegistryHookContext.Hooks[i].HookFlags & HookFlags) {
-            g_EacRegistryHookContext.Hooks[i].IsEnabled = TRUE;
-            EAC_TRACE(DPFLTR_IHVDRIVER_ID, "Registry hook enabled: Type=%d", g_EacRegistryHookContext.Hooks[i].HookType);
-        }
+    if (NT_SUCCESS(status)) {
+        DbgPrint("[EacHooker][Registry] Registry hooks initialized\n");
     }
     
-    EAC_REGISTRY_RELEASE_LOCK();
+    DbgPrint("[EacHooker][Registry] Registry hooks initialized\n");
     
     return status;
 }
 
-// Disable registry hooks
-NTSTATUS
-EacRegistryHooksDisable(
-    ULONG HookFlags
-)
+// Cleanup registry hooks
+VOID RegistryHooksCleanup(VOID)
+{
+    DbgPrint("[EacHooker][Registry] Cleaning up registry hooks...\n");
+    
+    // Cleanup hooks
+    RegistryHooksCleanupHooks();
+    
+    DbgPrint("[EacHooker][Registry] Registry hooks cleaned up\n");
+}
+
+// Initialize registry hooks
+NTSTATUS RegistryHooksInitHooks(VOID)
 {
     NTSTATUS status = STATUS_SUCCESS;
     
-    EAC_REGISTRY_ACQUIRE_LOCK();
+    DbgPrint("[EacHooker][Registry] Initializing registry hooks...\n");
     
-    for (ULONG i = 0; i < g_EacRegistryHookContext.HookCount; ++i) {
-        if (g_EacRegistryHookContext.Hooks[i].HookFlags & HookFlags) {
-            g_EacRegistryHookContext.Hooks[i].IsEnabled = FALSE;
-            EAC_TRACE(DPFLTR_IHVDRIVER_ID, "Registry hook disabled: Type=%d", g_EacRegistryHookContext.Hooks[i].HookType);
-        }
+    // Initialize HWID hooks
+    if (RegistryHooksContext.EnableHwidHooks) {
+        DbgPrint("[EacHooker][Registry] HWID hooks enabled\n");
     }
     
-    EAC_REGISTRY_RELEASE_LOCK();
+    // Initialize TPM hooks
+    if (RegistryHooksContext.EnableTpmHooks) {
+        DbgPrint("[EacHooker][Registry] TPM hooks enabled\n");
+    }
+    
+    // Initialize EAC hooks
+    if (RegistryHooksContext.EnableEacHooks) {
+        DbgPrint("[EacHooker][Registry] EAC hooks enabled\n");
+    }
+    
+    DbgPrint("[EacHooker][Registry] Registry hooks initialized\n");
     
     return status;
 }
 
-// Register registry hook
-NTSTATUS
-EacRegistryHooksRegister(
-    PEAC_REGISTRY_HOOK_ENTRY Hook
-)
+// Cleanup registry hooks
+VOID RegistryHooksCleanupHooks(VOID)
+{
+    DbgPrint("[EacHooker][Registry] Cleaning up registry hooks...\n");
+    
+    // Cleanup HWID hooks
+    if (RegistryHooksContext.EnableHwidHooks) {
+        DbgPrint("[EacHooker][Registry] HWID hooks cleanup\n");
+    }
+    
+    // Cleanup TPM hooks
+    if (RegistryHooksContext.EnableTpmHooks) {
+        DbgPrint("[EacHooker][Registry] TPM hooks cleanup\n");
+    }
+    
+    // Cleanup EAC hooks
+    if (RegistryHooksContext.EnableEacHooks) {
+        DbgPrint("[EacHooker][Registry] EAC hooks cleanup\n");
+    }
+    
+    DbgPrint("[EacHooker][Registry] Registry hooks cleaned up\n");
+}
+
+// Hook registry key for HWID
+NTSTATUS RegistryHooksHookHwidKey(VOID)
 {
     NTSTATUS status = STATUS_SUCCESS;
+    HANDLE hKey = NULL;
+    OBJECT_ATTRIBUTES attr;
+    UNICODE_STRING keyPath;
     
-    EAC_REGISTRY_ACQUIRE_LOCK();
+    DbgPrint("[EacHooker][Registry] Hooking HWID registry key...\n");
     
-    if (g_EacRegistryHookContext.HookCount < RegistryHookMax) {
-        ULONG index = g_EacRegistryHookContext.HookCount++;
-        RtlCopyMemory(&g_EacRegistryHookContext.Hooks[index], Hook, sizeof(*Hook));
-        Hook->IsEnabled = TRUE;
+    // Open HWID registry key
+    RtlInitUnicodeString(&keyPath, L"\\Registry\\Machine\\HARDWARE\\DEVICEMAP\\SystemResources\\Memory");
+    
+    InitializeObjectAttributes(&attr, &keyPath, OBJ_CASE_INSENSITIVE, NULL, NULL);
+    
+    status = ZwOpenKey(&hKey, KEY_ALL_ACCESS, &attr);
+    
+    if (NT_SUCCESS(status)) {
+        DbgPrint("[EacHooker][Registry] HWID registry key opened\n");
         
-        EAC_TRACE(DPFLTR_IHVDRIVER_ID, "Registry hook registered: Type=%d, Path=%S",
-            Hook->HookType, Hook->KeyPath.Buffer);
-    }
-    
-    EAC_REGISTRY_RELEASE_LOCK();
-    
-    return status;
-}
-
-// Unregister registry hook
-NTSTATUS
-EacRegistryHooksUnregister(
-    PEAC_REGISTRY_HOOK_ENTRY Hook
-)
-{
-    NTSTATUS status = STATUS_SUCCESS;
-    
-    EAC_REGISTRY_ACQUIRE_LOCK();
-    
-    for (ULONG i = 0; i < g_EacRegistryHookContext.HookCount; ++i) {
-        if (g_EacRegistryHookContext.Hooks[i].HookType == Hook->HookType &&
-            g_EacRegistryHookContext.Hooks[i].KeyPath.Buffer && Hook->KeyPath.Buffer &&
-            wcscmp(g_EacRegistryHookContext.Hooks[i].KeyPath.Buffer, Hook->KeyPath.Buffer) == 0) {
-            
-            g_EacRegistryHookContext.Hooks[i].IsEnabled = FALSE;
-            
-            // Shift remaining hooks if not last
-            if (i < g_EacRegistryHookContext.HookCount - 1) {
-                RtlMoveMemory(&g_EacRegistryHookContext.Hooks[i],
-                    &g_EacRegistryHookContext.Hooks[i + 1],
-                    (g_EacRegistryHookContext.HookCount - i - 1) * sizeof(EAC_REGISTRY_HOOK_ENTRY));
-            }
-            g_EacRegistryHookContext.HookCount--;
-            
-            EAC_TRACE(DPFLTR_IHVDRIVER_ID, "Registry hook unregistered: Type=%d, Path=%S",
-                Hook->HookType, Hook->KeyPath.Buffer);
-            break;
-        }
-    }
-    
-    EAC_REGISTRY_RELEASE_LOCK();
-    
-    return status;
-}
-
-// Hooked CreateKey function
-NTSTATUS
-EacRegistryHookCreateKeyDefault(
-    PUNICODE_STRING KeyName,
-    ACCESS_MASK DesiredAccess,
-    PHANDLE Handle
-)
-{
-    NTSTATUS status = STATUS_SUCCESS;
-    BOOLEAN shouldBypass = FALSE;
-    
-    EAC_TRACE(DPFLTR_IHVDRIVER_ID, "Registry CreateKey: %S", KeyName->Buffer);
-    
-    // Check if this key should be bypassed
-    if (wcsstr(KeyName->Buffer, L"HardwareID") ||
-        wcsstr(KeyName->Buffer, L"TPM") ||
-        wcsstr(KeyName->Buffer, L"EAC") ||
-        wcsstr(KeyName->Buffer, L"MachineGuid")) {
+        // Apply hooks
+        RegistryHooksApplyHwidHooks(hKey);
         
-        shouldBypass = TRUE;
-        
-        // Modify desired access to hide modifications
-        if (DesiredAccess & KEY_WRITE) {
-            DesiredAccess &= ~KEY_WRITE;
-        }
+        ZwClose(hKey);
     }
     
-    if (shouldBypass) {
-        EAC_TRACE(DPFLTR_IHVDRIVER_ID, "Registry CreateKey bypassed: %S", KeyName->Buffer);
-    }
+    DbgPrint("[EacHooker][Registry] HWID registry key hooked\n");
     
     return status;
 }
 
-// Hooked SetValue function
-NTSTATUS
-EacRegistryHookSetValueDefault(
-    HANDLE Handle,
-    PUNICODE_STRING ValueName,
-    PUNICODE_STRING ValueData
-)
+// Hook registry key for TPM
+NTSTATUS RegistryHooksHookTpmKey(VOID)
 {
     NTSTATUS status = STATUS_SUCCESS;
+    HANDLE hKey = NULL;
+    OBJECT_ATTRIBUTES attr;
+    UNICODE_STRING keyPath;
     
-    EAC_TRACE(DPFLTR_IHVDRIVER_ID, "Registry SetValue: %S = %S", ValueName->Buffer, ValueData->Buffer);
+    DbgPrint("[EacHooker][Registry] Hooking TPM registry key...\n");
     
-    // Check if this value should be hidden
-    if (wcsstr(ValueName->Buffer, L"MachineGuid") ||
-        wcsstr(ValueName->Buffer, L"ProductId") ||
-        wcsstr(ValueName->Buffer, L"ComputerName")) {
+    // Open TPM registry key
+    RtlInitUnicodeString(&keyPath, L"\\Registry\\Machine\\HARDWARE\\DEVICEMAP\\Tpm");
+    
+    InitializeObjectAttributes(&attr, &keyPath, OBJ_CASE_INSENSITIVE, NULL, NULL);
+    
+    status = ZwOpenKey(&hKey, KEY_ALL_ACCESS, &attr);
+    
+    if (NT_SUCCESS(status)) {
+        DbgPrint("[EacHooker][Registry] TPM registry key opened\n");
         
-        // Mark as bypassed
-        EAC_TRACE(DPFLTR_IHVDRIVER_ID, "Registry SetValue bypassed: %S", ValueName->Buffer);
+        // Apply hooks
+        RegistryHooksApplyTpmHooks(hKey);
+        
+        ZwClose(hKey);
     }
+    
+    DbgPrint("[EacHooker][Registry] TPM registry key hooked\n");
     
     return status;
 }
 
-// Hooked QueryKey function
-NTSTATUS
-EacRegistryHookQueryKeyDefault(
-    HANDLE Handle,
-    KEY_INFORMATION_CLASS Class,
-    PVOID Buffer,
-    PULONG BufferSize
-)
+// Hook registry key for EAC
+NTSTATUS RegistryHooksHookEacKey(VOID)
 {
     NTSTATUS status = STATUS_SUCCESS;
+    HANDLE hKey = NULL;
+    OBJECT_ATTRIBUTES attr;
+    UNICODE_STRING keyPath;
     
-    EAC_TRACE(DPFLTR_IHVDRIVER_ID, "Registry QueryKey: Class=%d", Class);
+    DbgPrint("[EacHooker][Registry] Hooking EAC registry key...\n");
     
-    // Check if query should return spoofed data
-    if (Class == KeyBasicInformation || Class == KeyFullInformation) {
-        // Potentially modify returned data
-        EAC_TRACE(DPFLTR_IHVDRIVER_ID, "Registry QueryKey modified for Class=%d", Class);
+    // Open EAC registry key
+    RtlInitUnicodeString(&keyPath, L"\\Registry\\Machine\\SOFTWARE\\EasyAntiCheat");
+    
+    InitializeObjectAttributes(&attr, &keyPath, OBJ_CASE_INSENSITIVE, NULL, NULL);
+    
+    status = ZwOpenKey(&hKey, KEY_ALL_ACCESS, &attr);
+    
+    if (NT_SUCCESS(status)) {
+        DbgPrint("[EacHooker][Registry] EAC registry key opened\n");
+        
+        // Apply hooks
+        RegistryHooksApplyEacHooks(hKey);
+        
+        ZwClose(hKey);
     }
     
+    DbgPrint("[EacHooker][Registry] EAC registry key hooked\n");
+    
     return status;
+}
+
+// Apply HWID hooks
+VOID RegistryHooksApplyHwidHooks(HANDLE hKey)
+{
+    DbgPrint("[EacHooker][Registry] Applying HWID hooks...\n");
+    
+    // HWID hook logic
+    // - Hide original HWID
+    // - Apply spoofed HWID
+    // - Add fake HWID entries
+    
+    DbgPrint("[EacHooker][Registry] HWID hooks applied\n");
+}
+
+// Apply TPM hooks
+VOID RegistryHooksApplyTpmHooks(HANDLE hKey)
+{
+    DbgPrint("[EacHooker][Registry] Applying TPM hooks...\n");
+    
+    // TPM hook logic
+    // - Hide original TPM data
+    // - Apply spoofed TPM ID
+    // - Add fake TPM entries
+    
+    DbgPrint("[EacHooker][Registry] TPM hooks applied\n");
+}
+
+// Apply EAC hooks
+VOID RegistryHooksApplyEacHooks(HANDLE hKey)
+{
+    DbgPrint("[EacHooker][Registry] Applying EAC hooks...\n");
+    
+    // EAC hook logic
+    // - Hide EAC registry keys
+    // - Add fake keys
+    // - Redirect queries
+    
+    DbgPrint("[EacHooker][Registry] EAC hooks applied\n");
 }

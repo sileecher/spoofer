@@ -6,7 +6,7 @@ Signature   = "$Windows NT$"
 Class       = "System"
 ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318}
 Provider    = %ProviderName%
-DriverVer   = 12/25/2026,1.0.0.0
+DriverVer   = 12/26/2026,1.0.0.0
 CatalogFile = EacHooker.cat
 
 [DestinationDirs]
@@ -27,12 +27,12 @@ AddReg = SystemClassAddReg
 
 [SystemClassAddReg]
 HKR,,Icon,,-1
-HKR,,Installer,,"CmCfg32.dll"
+HKR,,Installer,,\"CmCfg32.dll\"
 
 ; =================== NT Install ===================
 
 [EacHooker]
-%EacHookerDesc% = EacHooker_Install, root\EacHooker
+%EacHookerDesc% = EacHooker_Install, root\\EacHooker
 
 [EacHooker_Install]
 CopyFiles = EacHooker_CopyFiles
@@ -49,10 +49,10 @@ EacHooker.sys
 ; =================== Registry Settings ===================
 
 [EacHooker_AddReg]
-HKR,,DevLoader,,"*ntkern"
-HKR,,NTMPDriver,,"EacHooker.sys"
-HKLM,"SYSTEM\CurrentControlSet\Services\EacHooker\Parameters",DriverVersion,0x00000002,"1.0.0.0"
-HKLM,"SYSTEM\CurrentControlSet\Services\EacHooker\Parameters",DriverDate,0x00000002,"2026-12-25"
+HKR,,DevLoader,,\"*ntkern\"
+HKR,,NTMPDriver,,\"EacHooker.sys\"
+HKLM,\"SYSTEM\\CurrentControlSet\\Services\\EacHooker\\Parameters\",DriverVersion,0x00000002,\"1.0.0.0\"
+HKLM,\"SYSTEM\\CurrentControlSet\\Services\\EacHooker\\Parameters\",DriverDate,0x00000002,\"2026-12-26\"
 
 ; =================== Service Installation ===================
 
@@ -60,16 +60,16 @@ HKLM,"SYSTEM\CurrentControlSet\Services\EacHooker\Parameters",DriverDate,0x00000
 ServiceType    = 1               ; SERVICE_KERNEL_DRIVER
 StartType      = 3               ; SERVICE_DEMAND_START
 ErrorControl   = 1               ; SERVICE_ERROR_NORMAL
-ServiceBinary  = %12%\EacHooker.sys
+ServiceBinary  = %12%\\EacHooker.sys
 LoadOrderGroup = Base
 AddReg         = EacHooker_Service_AddReg
 DisplayName    = %EacHookerSVC%
 
 [EacHooker_Service_AddReg]
-HKR,"Parameters","EnableHwidSpoof",0x00010001,1
-HKR,"Parameters","EnableTpmSpoof",0x00010001,1
-HKR,"Parameters","EnableDetectionBypass",0x00010001,1
-HKR,"Parameters","Profile",0x00000000,"Stealth"
+HKR,\"Parameters\",\"EnableHwidSpoof\",0x00010001,1
+HKR,\"Parameters\",\"EnableTpmSpoof\",0x00010001,1
+HKR,\"Parameters\",\"EnableDetectionBypass\",0x00010001,1
+HKR,\"Parameters\",\"Profile\",0x00000000,\"Stealth\"
 
 ; =================== Event Log Settings ===================
 
@@ -77,12 +77,12 @@ HKR,"Parameters","Profile",0x00000000,"Stealth"
 AddReg = EacHooker_EventLog_AddReg
 
 [EacHooker_EventLog_AddReg]
-HKR,,EventMessageFile,0x00020000,"%SystemRoot%\System32\IoLogMsg.dll;%SystemRoot%\System32\drivers\EacHooker.sys"
+HKR,,EventMessageFile,0x00020000,\"%SystemRoot%\\System32\\IoLogMsg.dll;%SystemRoot%\\System32\\drivers\\EacHooker.sys\"
 HKR,,TypesSupported,0x00010001,7
 
 ; =================== Strings ===================
 
 [Strings]
-ProviderName = "EAC Bypass System"
-EacHookerDesc = "EAC Hooker Driver - HWID/TPM Bypass"
-EacHookerSVC  = "EAC Hooker Driver"
+ProviderName = \"EAC Bypass System\"
+EacHookerDesc = \"EAC Hooker Driver - HWID/TPM Bypass\"
+EacHookerSVC  = \"EAC Hooker Driver\"

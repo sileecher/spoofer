@@ -1,427 +1,167 @@
+/* EAC Hooker Driver - TPM Spoofing Module
+ * Easy Anti-Cheat HWID/TPM Bypass Driver
+ */
+
 #include "TpmSpoof.h"
+#include "EacDriver.h"
 
 // TPM context
-EAC_TPM_PROFILE g_EacTpmProfile = {
-    .ManufacturerId = 0x49544D50, // 'ITM' - Intel
-    .FirmwareVersion = 0x00080000,
-    .SpecVersion = 0x01030000,
-    .InterfaceType = TPM_INTF_MMIO,
-    .InterfaceVersion = 2,
-    .IsEnabled = TRUE,
-    .IsActivated = TRUE,
-    .IsOwned = TRUE,
-    .ManufacturerString = L"Intel",
-    .FirmwareString = L"8.0",
-    .CapabilityFlags = TPM_CAP_FLAG_V2 | TPM_CAP_FLAG_DECRYPT | TPM_CAP_FLAG_ENCRYPT |
-                       TPM_CAP_FLAG_HMAC | TPM_CAP_FLAG_RSA | TPM_CAP_FLAG_SHA |
-                       TPM_CAP_FLAG_PCR_CHANGE | TPM_CAP_FLAG_HWRNG | TPM_CAP_FLAG_OUTPUT |
-                       TPM_CAP_FLAG_DEBUG | TPM_CAP_FLAG_COUNTER | TPM_CAP_FLAG_NV |
-                       TPM_CAP_FLAG_NV_WRITE_ONCE | TPM_CAP_FLAG_PERM_DEV_AUTH |
-                       TPM_CAP_FLAG_OPS_SPECIFIC | TPM_CAP_FLAG_CMD_AUDIT_SLOW |
-                       TPM_CAP_FLAG_CMD_AUDIT_FAST | TPM_CAP_FLAG_RESET_LOCK |
-                       TPM_CAP_FLAG_NV_COUNTERS | TPM_CAP_FLAG_NV_CLEAR |
-                       TPM_CAP_FLAG_PP_COMMANDS | TPM_CAP_FLAG_SELECT_PP |
-                       TPM_CAP_FLAG_PP | TPM_CAP_FLAG_PH | TPM_CAP_FLAG_ENABLE |
-                       TPM_CAP_FLAG_ACTIVE | TPM_CAP_FLAG_STARTUP | TPM_CAP_FLAG_CLEAR |
-                       TPM_CAP_FLAG_LOCK
-};
+TPM_CONTEXT TpmContext;
 
-// TPM MMIO read hook
-EAC_TPM_READ_HOOK g_EacTpmReadHook = EacTpmMmioRead;
-
-// TPM MMIO write hook
-EAC_TPM_WRITE_HOOK g_EacTpmWriteHook = EacTpmMmioWrite;
-
-// Initialize TPM
-NTSTATUS
-EacTpmInitialize(
-    VOID
-)
+// Initialize TPM spoofing
+NTSTATUS TpmInitializeSpoofing(VOID)
 {
     NTSTATUS status = STATUS_SUCCESS;
-    ULONG value;
     
-    EAC_TRACE(DPFLTR_IHVDRIVER_ID, "Initializing TPM...");
+    DbgPrint("[EacHooker][TPM] Initializing TPM spoofing...\n");
     
-    // Read TPM DID/VID
-    status = EacTpmMmioRead(TPM_TPM_DID_VID, &value);
+    // Initialize context
+    RtlZeroMemory(&TpmContext, sizeof(TPM_CONTEXT));
+    
+    // Check if TPM is available
+    status = TpmCheckAvailability();
+    
     if (NT_SUCCESS(status)) {
-        EAC_TRACE(DPFLTR_IHVDRIVER_ID, "TPM DID/VID: %08x", value);
+        DbgPrint("[EacHooker][TPM] TPM is available\n");
+        
+        // Load current TPM data
+        status = TpmLoadCurrentData();
+        
+        if (NT_SUCCESS(status)) {
+            DbgPrint("[EacHooker][TPM] Current TPM data loaded\n");
+        }
+    } else {
+        DbgPrint("[EacHooker][TPM] TPM not available, spoofing will be simulated\n");
     }
     
-    // Read TPM RID
-    status = EacTpmMmioRead(TPM_TPM_RID, &value);
-    if (NT_SUCCESS(status)) {
-        EAC_TRACE(DPFLTR_IHVDRIVER_ID, "TPM RID: %08x", value);
-    }
-    
-    // Read TPM INTF CAP
-    status = EacTpmMmioRead(TPM_TPM_INTF_CAP, &value);
-    if (NT_SUCCESS(status)) {
-        EAC_TRACE(DPFLTR_IHVDRIVER_ID, "TPM INTF CAP: %08x", value);
-    }
-    
-    // Read TPM STS
-    status = EacTpmMmioRead(TPM_TPM_STS, &value);
-    if (NT_SUCCESS(status)) {
-        EAC_TRACE(DPFLTR_IHVDRIVER_ID, "TPM STS: %08x", value);
-    }
-    
-    // Initialize default profile
-    RtlZeroMemory(&g_EacTpmProfile, sizeof(g_EacTpmProfile));
-    g_EacTpmProfile.ManufacturerId = 0x49544D50; // Intel
-    g_EacTpmProfile.FirmwareVersion = 0x00080000;
-    g_EacTpmProfile.SpecVersion = 0x01030000;
-    g_EacTpmProfile.InterfaceType = TPM_INTF_MMIO;
-    g_EacTpmProfile.InterfaceVersion = 2;
-    g_EacTpmProfile.IsEnabled = TRUE;
-    g_EacTpmProfile.IsActivated = TRUE;
-    g_EacTpmProfile.IsOwned = TRUE;
-    wcscpy_s(g_EacTpmProfile.ManufacturerString, RTL_NUMBER_OF_MEMBERS(g_EacTpmProfile.ManufacturerString), L"Intel");
-    wcscpy_s(g_EacTpmProfile.FirmwareString, RTL_NUMBER_OF_MEMBERS(g_EacTpmProfile.FirmwareString), L"8.0");
-    
-    EAC_TRACE(DPFLTR_IHVDRIVER_ID, "TPM initialized successfully");
+    DbgPrint("[EacHooker][TPM] TPM spoofing initialized\n");
     
     return status;
 }
 
-// TPM MMIO read
-NTSTATUS
-EacTpmMmioRead(
-    ULONG Offset,
-    PULONG Value
-)
+// Cleanup TPM spoofing
+VOID TpmCleanupSpoofing(VOID)
 {
-    NTSTATUS status = STATUS_SUCCESS;
-    ULONG mmioAddress = TPM_MMIO_BASE + Offset;
+    DbgPrint("[EacHooker][TPM] Cleaning up TPM spoofing...\n");
     
-    // Read from MMIO
-    *Value = READ_REGISTER_ULONG((PULONG)mmioAddress);
+    // Free allocated memory
+    if (TpmContext.TpmData.Buffer) {
+        ExFreePool(TpmContext.TpmData.Buffer);
+    }
     
-    EAC_TRACE(DPFLTR_IHVDRIVER_ID, "TPM MMIO Read: Offset=%04x, Value=%08x", Offset, *Value);
-    
-    return status;
+    DbgPrint("[EacHooker][TPM] TPM spoofing cleaned up\n");
 }
 
-// TPM MMIO write
-NTSTATUS
-EacTpmMmioWrite(
-    ULONG Offset,
-    ULONG Value
-)
+// Check if TPM is available
+NTSTATUS TpmCheckAvailability(VOID)
 {
     NTSTATUS status = STATUS_SUCCESS;
-    ULONG mmioAddress = TPM_MMIO_BASE + Offset;
+    HANDLE hKey = NULL;
+    OBJECT_ATTRIBUTES attr;
+    UNICODE_STRING keyPath;
     
-    // Write to MMIO
-    WRITE_REGISTER_ULONG((PULONG)mmioAddress, Value);
+    DbgPrint("[EacHooker][TPM] Checking TPM availability...\n");
     
-    EAC_TRACE(DPFLTR_IHVDRIVER_ID, "TPM MMIO Write: Offset=%04x, Value=%08x", Offset, Value);
+    // Check TPM registry key
+    RtlInitUnicodeString(&keyPath, L"\\Registry\\Machine\\HARDWARE\\DEVICEMAP\\Tpm");
     
-    return status;
-}
-
-// TPM read
-NTSTATUS
-EacTpmRead(
-    ULONG Offset,
-    PULONG Value
-)
-{
-    NTSTATUS status = STATUS_SUCCESS;
+    InitializeObjectAttributes(&attr, &keyPath, OBJ_CASE_INSENSITIVE, NULL, NULL);
     
-    // Call read hook
-    if (g_EacTpmReadHook) {
-        status = g_EacTpmReadHook(Offset, Value);
+    status = ZwOpenKey(&hKey, KEY_READ, &attr);
+    
+    if (NT_SUCCESS(status)) {
+        TpmContext.IsAvailable = TRUE;
+        DbgPrint("[EacHooker][TPM] TPM registry key found\n");
+        ZwClose(hKey);
+    } else {
+        TpmContext.IsAvailable = FALSE;
+        DbgPrint("[EacHooker][TPM] TPM registry key not found (will spoof)\n");
     }
     
     return status;
 }
 
-// TPM write
-NTSTATUS
-EacTpmWrite(
-    ULONG Offset,
-    ULONG Value
-)
+// Load current TPM data from registry
+NTSTATUS TpmLoadCurrentData(VOID)
 {
     NTSTATUS status = STATUS_SUCCESS;
+    HANDLE hKey = NULL;
+    OBJECT_ATTRIBUTES attr;
+    UNICODE_STRING keyPath;
+    UNICODE_STRING valueName;
+    PKEY_VALUE_PARTIAL_VALUE valueData = NULL;
+    ULONG resultLength;
     
-    // Call write hook
-    if (g_EacTpmWriteHook) {
-        status = g_EacTpmWriteHook(Offset, Value);
+    DbgPrint("[EacHooker][TPM] Loading current TPM data...\n");
+    
+    // Open TPM registry key
+    RtlInitUnicodeString(&keyPath, L"\\Registry\\Machine\\HARDWARE\\DEVICEMAP\\Tpm");
+    
+    InitializeObjectAttributes(&attr, &keyPath, OBJ_CASE_INSENSITIVE, NULL, NULL);
+    
+    status = ZwOpenKey(&hKey, KEY_READ, &attr);
+    
+    if (NT_SUCCESS(status)) {
+        // Get TPM data
+        RtlInitUnicodeString(&valueName, L"TpmData");
+        
+        status = ZwQueryValueKey(hKey, &valueName, KeyValuePartialInformation,
+                                  NULL, 0, &resultLength);
+        
+        if (status == STATUS_BUFFER_OVERFLOW || status == STATUS_BUFFER_TOO_SMALL) {
+            valueData = ExAllocatePool2(POOL_FLAG_NON_PAGED, resultLength, 'TPMD');
+            
+            if (valueData) {
+                status = ZwQueryValueKey(hKey, &valueName, KeyValuePartialInformation,
+                                          valueData, resultLength, &resultLength);
+                
+                if (NT_SUCCESS(status)) {
+                    DbgPrint("[EacHooker][TPM] TPM data loaded\n");
+                }
+                
+                ExFreePool(valueData);
+            }
+        }
+        
+        ZwClose(hKey);
     }
+    
+    DbgPrint("[EacHooker][TPM] TPM data loaded: 0x%08X\n", status);
     
     return status;
 }
 
-// TPM spoof
-NTSTATUS
-EacTpmSpoof(
-    PEAC_TPM_PROFILE Profile
-)
+// Generate new TPM ID
+NTSTATUS TpmGenerateNewId(VOID)
 {
     NTSTATUS status = STATUS_SUCCESS;
+    ULONG i;
     
-    EAC_TRACE(DPFLTR_IHVDRIVER_ID, "Spoofing TPM...");
+    DbgPrint("[EacHooker][TPM] Generating new TPM ID...\n");
     
-    // Copy profile to context
-    RtlCopyMemory(&g_EacTpmProfile, Profile, sizeof(g_EacTpmProfile));
-    
-    // Update TPM registers
-    status = EacTpmMmioWrite(TPM_TPM_DID_VID, g_EacTpmProfile.ManufacturerId << 16 | TPM_VID_INTEL);
-    if (NT_SUCCESS(status)) {
-        status = EacTpmMmioWrite(TPM_TPM_RID, 0x00000000);
-    }
-    if (NT_SUCCESS(status)) {
-        status = EacTpmMmioWrite(TPM_TPM_INTF_CAP, g_EacTpmProfile.InterfaceType << 16 | g_EacTpmProfile.InterfaceVersion);
-    }
-    if (NT_SUCCESS(status)) {
-        status = EacTpmMmioWrite(TPM_TPM_STS, TPM2_RC_SUCCESS);
+    // Generate random TPM ID
+    for (i = 0; i < TPM_ID_LENGTH; i++) {
+        TpmContext.NewTpmId.Buffer[i] = TpmGenerateRandomChar();
     }
     
-    // Update TPM WMI values
-    status = EacTpmWmiWrite(0, g_EacTpmProfile.ManufacturerId);
-    if (NT_SUCCESS(status)) {
-        status = EacTpmWmiWrite(1, g_EacTpmProfile.FirmwareVersion);
-    }
+    TpmContext.NewTpmId.Buffer[TPM_ID_LENGTH] = L'\0';
+    TpmContext.NewTpmId.Length = TPM_ID_LENGTH * sizeof(WCHAR);
+    TpmContext.NewTpmId.MaximumLength = (TPM_ID_LENGTH + 1) * sizeof(WCHAR);
     
-    EAC_TRACE(DPFLTR_IHVDRIVER_ID, "TPM spoofed: Manufacturer=%S", g_EacTpmProfile.ManufacturerString);
+    DbgPrint("[EacHooker][TPM] New TPM ID: %wZ\n", &TpmContext.NewTpmId);
     
     return status;
 }
 
-// TPM restore
-NTSTATUS
-EacTpmRestore(
-    VOID
-)
+// Generate random character for TPM ID
+WCHAR TpmGenerateRandomChar(VOID)
 {
-    NTSTATUS status = STATUS_SUCCESS;
+    const WCHAR chars[] = L"0123456789ABCDEF";
+    ULONG index;
     
-    EAC_TRACE(DPFLTR_IHVDRIVER_ID, "Restoring original TPM...");
+    // Simple LCG random
+    TpmContext.RandomSeed = TpmContext.RandomSeed * 1103515245 + 12345;
+    index = (TpmContext.RandomSeed >> 16) & 0x7FFF;
     
-    // Restore TPM registers to defaults
-    status = EacTpmMmioWrite(TPM_TPM_DID_VID, TPM_VID_INTEL << 16 | TPM_VID_INTEL);
-    if (NT_SUCCESS(status)) {
-        status = EacTpmMmioWrite(TPM_TPM_RID, 0x00000000);
-    }
-    if (NT_SUCCESS(status)) {
-        status = EacTpmMmioWrite(TPM_TPM_INTF_CAP, TPM_INTF_MMIO << 16 | 2);
-    }
-    if (NT_SUCCESS(status)) {
-        status = EacTpmMmioWrite(TPM_TPM_STS, TPM2_RC_SUCCESS);
-    }
-    
-    // Restore TPM WMI values
-    status = EacTpmWmiWrite(0, TPM_VID_INTEL);
-    if (NT_SUCCESS(status)) {
-        status = EacTpmWmiWrite(1, 0x00080000);
-    }
-    
-    EAC_TRACE(DPFLTR_IHVDRIVER_ID, "TPM restored");
-    
-    return status;
-}
-
-// TPM read PCR
-NTSTATUS
-EacTpmReadPcr(
-    ULONG PcrIndex,
-    PULONG Value
-)
-{
-    NTSTATUS status = STATUS_SUCCESS;
-    ULONG pcrValue = 0;
-    
-    // Read PCR from TPM
-    status = EacTpmRead(TPM_TPM_DATA_FIFO_0 + PcrIndex, &pcrValue);
-    if (NT_SUCCESS(status)) {
-        *Value = pcrValue;
-    }
-    
-    EAC_TRACE(DPFLTR_IHVDRIVER_ID, "TPM PCR Read: Index=%d, Value=%08x", PcrIndex, *Value);
-    
-    return status;
-}
-
-// TPM extend PCR
-NTSTATUS
-EacTpmExtendPcr(
-    ULONG PcrIndex,
-    ULONG Value
-)
-{
-    NTSTATUS status = STATUS_SUCCESS;
-    
-    // Extend PCR in TPM
-    status = EacTpmWrite(TPM_TPM_DATA_FIFO_0 + PcrIndex, Value);
-    
-    EAC_TRACE(DPFLTR_IHVDRIVER_ID, "TPM PCR Extend: Index=%d, Value=%08x", PcrIndex, Value);
-    
-    return status;
-}
-
-// TPM read firmware version
-NTSTATUS
-EacTpmReadFirmwareVersion(
-    PULONG Version
-)
-{
-    NTSTATUS status = STATUS_SUCCESS;
-    
-    // Read firmware version from TPM
-    status = EacTpmRead(TPM_TPM_DATA_FIFO_0, Version);
-    
-    EAC_TRACE(DPFLTR_IHVDRIVER_ID, "TPM Firmware Version: %08x", *Version);
-    
-    return status;
-}
-
-// TPM set firmware version
-NTSTATUS
-EacTpmSetFirmwareVersion(
-    ULONG Version
-)
-{
-    NTSTATUS status = STATUS_SUCCESS;
-    
-    // Set firmware version in TPM
-    status = EacTpmWrite(TPM_TPM_DATA_FIFO_0, Version);
-    
-    EAC_TRACE(DPFLTR_IHVDRIVER_ID, "TPM Firmware Version Set: %08x", Version);
-    
-    return status;
-}
-
-// TPM WMI read
-NTSTATUS
-EacTpmWmiRead(
-    ULONG InstanceId,
-    PULONG Value
-)
-{
-    NTSTATUS status = STATUS_SUCCESS;
-    
-    // Read from TPM WMI
-    status = EacTpmRead(TPM_TPM_DATA_FIFO_0 + InstanceId, Value);
-    
-    return status;
-}
-
-// TPM WMI write
-NTSTATUS
-EacTpmWmiWrite(
-    ULONG InstanceId,
-    ULONG Value
-)
-{
-    NTSTATUS status = STATUS_SUCCESS;
-    
-    // Write to TPM WMI
-    status = EacTpmWrite(TPM_TPM_DATA_FIFO_0 + InstanceId, Value);
-    
-    return status;
-}
-
-// TPM process command
-NTSTATUS
-EacTpmProcessCommand(
-    PVOID Command,
-    ULONG CommandSize,
-    PVOID Response,
-    PULONG ResponseSize
-)
-{
-    NTSTATUS status = STATUS_SUCCESS;
-    PULONG commandBuffer = (PULONG)Command;
-    ULONG commandCode = commandBuffer[0];
-    
-    EAC_TRACE(DPFLTR_IHVDRIVER_ID, "TPM Process Command: Code=%08x", commandCode);
-    
-    // Process TPM command based on code
-    switch (commandCode) {
-    case TPM2_CC_PCR_READ:
-        // Handle PCR read
-        status = EacTpmReadPcr(commandBuffer[1], Response);
-        break;
-        
-    case TPM2_CC_PCR_EXTEND:
-        // Handle PCR extend
-        status = EacTpmExtendPcr(commandBuffer[1], commandBuffer[2]);
-        break;
-        
-    case TPM2_CC_HMAC_START:
-        // Handle HMAC start
-        status = STATUS_SUCCESS;
-        break;
-        
-    case TPM2_CC_SEQUENCE_UPDATE:
-        // Handle sequence update
-        status = STATUS_SUCCESS;
-        break;
-        
-    case TPM2_CC_SEQUENCE_COMPLETE:
-        // Handle sequence complete
-        status = STATUS_SUCCESS;
-        break;
-        
-    case TPM2_CC_SEQUENCE_ABORT:
-        // Handle sequence abort
-        status = STATUS_SUCCESS;
-        break;
-        
-    case TPM2_CC_HMAC_FINISH:
-        // Handle HMAC finish
-        status = STATUS_SUCCESS;
-        break;
-        
-    case TPM2_CC_PCR_AUTH_UPDATE:
-        // Handle PCR auth update
-        status = STATUS_SUCCESS;
-        break;
-        
-    case TPM2_CC_PCR_SET_AUTH_POLICY:
-        // Handle PCR set auth policy
-        status = STATUS_SUCCESS;
-        break;
-        
-    case TPM2_CC_PCR_SET_AUTH_VALUE:
-        // Handle PCR set auth value
-        status = STATUS_SUCCESS;
-        break;
-        
-    case TPM2_CC_PCR_LOCK:
-        // Handle PCR lock
-        status = STATUS_SUCCESS;
-        break;
-        
-    case TPM2_CC_PCR_COUNTER_UPDATE:
-        // Handle PCR counter update
-        status = STATUS_SUCCESS;
-        break;
-        
-    case TPM2_CC_PCR_SET_TAGGED_PCR:
-        // Handle PCR set tagged PCR
-        status = STATUS_SUCCESS;
-        break;
-        
-    case TPM2_CC_PCR_SELECT_TAGGED_PCR:
-        // Handle PCR select tagged PCR
-        status = STATUS_SUCCESS;
-        break;
-        
-    default:
-        // Unknown command - spoof success
-        status = STATUS_SUCCESS;
-        break;
-    }
-    
-    if (NT_SUCCESS(status) && Response && ResponseSize) {
-        *ResponseSize = sizeof(ULONG);
-    }
-    
-    EAC_TRACE(DPFLTR_IHVDRIVER_ID, "TPM Command Processed: Code=%08x, Status=%08x", commandCode, status);
-    
-    return status;
+    return chars[index % (sizeof(chars) - 1)];
 }

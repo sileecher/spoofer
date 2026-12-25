@@ -107,7 +107,9 @@ if (-not $msbuildPath -or -not (Test-Path $msbuildPath)) {
     Write-Host "[!] vswhere returned null or path not found, trying fallback paths..." -ForegroundColor Yellow
     
     # Fallback yolları - sırayla dene
+    # D:\DevTools\Cpp\EWDK\Program Files\Microsoft Visual Studio\18\BuildTools\MSBuild\Current\Bin\amd64\MSBuild.exe
     $fallbackPaths = @(
+        "D:\DevTools\Cpp\EWDK\Program Files\Microsoft Visual Studio\18\BuildTools\MSBuild\Current\Bin\amd64\MSBuild.exe",
         "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\MSBuild\Current\Bin\MSBuild.exe",
         "C:\Program Files (x86)\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\MSBuild.exe",
         "C:\Program Files (x86)\Microsoft Visual Studio\2022\Professional\MSBuild\Current\Bin\MSBuild.exe",
