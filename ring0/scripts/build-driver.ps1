@@ -73,18 +73,33 @@ New-Item -ItemType Directory -Path $DriverDir -Force | Out-Null
 $vswherePath = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 $msbuildPath = $null
 
+# Try vswhere first
 if (Test-Path $vswherePath) {
+    Write-Host "[+] vswhere.exe found, querying MSBuild path..." -ForegroundColor Cyan
+    
     # vswhere'dan MSBuild yolu al - output string veya array olabilir
     $vsInstances = & $vswherePath -latest -products * -requires Microsoft.Component.MSBuild -find MSBuild\Current\Bin\MSBuild.exe
     
     if ($vsInstances) {
+        Write-Host "[+] vswhere returned: $vsInstances" -ForegroundColor Green
+        
         # vswhere string veya array döndürebilir
         if ($vsInstances -is [string]) {
             $msbuildPath = $vsInstances
         } elseif ($vsInstances -is [array] -and $vsInstances.Count -gt 0) {
             $msbuildPath = $vsInstances[0]
         }
+        
+        # vswhere'dan gelen path'i doğrula
+        if (-not (Test-Path $msbuildPath)) {
+            Write-Host "[!] vswhere path not found: $msbuildPath" -ForegroundColor Yellow
+            $msbuildPath = $null
+        }
+    } else {
+        Write-Host "[!] vswhere returned empty result" -ForegroundColor Yellow
     }
+} else {
+    Write-Host "[!] vswhere.exe not found at $vswherePath" -ForegroundColor Yellow
 }
 
 # Fallback MSBuild path - localindeki doğru yere göre
@@ -95,7 +110,8 @@ if (-not $msbuildPath -or -not (Test-Path $msbuildPath)) {
     $fallbackPaths = @(
         "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\MSBuild\Current\Bin\MSBuild.exe",
         "C:\Program Files (x86)\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\MSBuild.exe",
-        "C:\Program Files (x86)\Microsoft Visual Studio\2022\Professional\MSBuild\Current\Bin\MSBuild.exe"
+        "C:\Program Files (x86)\Microsoft Visual Studio\2022\Professional\MSBuild\Current\Bin\MSBuild.exe",
+        "C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\MSBuild.exe"
     )
     
     foreach ($path in $fallbackPaths) {
