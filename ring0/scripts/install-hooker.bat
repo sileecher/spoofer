@@ -59,11 +59,30 @@ if not exist "%SystemRoot%\System32\drivers" (
 )
 
 :: Copy driver binary
-copy /Y "%~dp0%DRIVER_NAME%.sys" "%DRIVER_PATH%" >nul
-if %errorlevel% equ 0 (
-    echo [+] Driver binary copied successfully
+:: Try multiple possible locations for the driver binary
+set "DRIVER_SOURCE="
+if exist "%~dp0bin\EacHooker.sys" (
+    set "DRIVER_SOURCE=%~dp0bin\EacHooker.sys"
+) else if exist "%~dp0driver\EacHooker.sys" (
+    set "DRIVER_SOURCE=%~dp0driver\EacHooker.sys"
+) else if exist "%~dp0%DRIVER_NAME%.sys" (
+    set "DRIVER_SOURCE=%~dp0%DRIVER_NAME%.sys"
+) else if exist "%~dp0..\EacHooker\bin\EacHooker.sys" (
+    set "DRIVER_SOURCE=%~dp0..\EacHooker\bin\EacHooker.sys"
+)
+
+if defined DRIVER_SOURCE (
+    copy /Y "!DRIVER_SOURCE!" "%DRIVER_PATH%" >nul
+    if %errorlevel% equ 0 (
+        echo [+] Driver binary copied successfully from !DRIVER_SOURCE!
+    ) else (
+        echo [!] Failed to copy driver binary from !DRIVER_SOURCE!
+        pause
+        exit /b 1
+    )
 ) else (
-    echo [!] Failed to copy driver binary
+    echo [!] Driver binary not found in expected locations
+    echo     Searched: bin\, driver\, root, ..\EacHooker\bin\
     pause
     exit /b 1
 )

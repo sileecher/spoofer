@@ -15,7 +15,8 @@ Write-Host "========================================" -ForegroundColor Cyan
 Write-Host ""
 
 # Configuration
-$SolutionPath = ".\EacHooker.sln"
+# Solution path - driver files are in parent directory
+$SolutionPath = Join-Path $PSScriptRoot "..\EacHooker\EacHooker.sln"
 $OutputDir = Join-Path $PSScriptRoot $OutputPath
 $BinDir = Join-Path $OutputDir "bin"
 $DriverDir = Join-Path $OutputDir "driver"
