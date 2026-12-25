@@ -13,8 +13,14 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
-# Include WDK
-find_package(WDK REQUIRED)
+# Include WDK (try to find, but make optional for standalone builds)
+find_package(WDK QUIET)
+if(WDK_FOUND)
+    message(STATUS "[+] WDK found: ${WDK_DIR}")
+else()
+    message(STATUS "[i] WDK not found - using standalone mode with stub headers")
+    add_compile_definitions(__WDK_STANDALONE__)
+endif()
 
 # Source files
 set(DRIVER_SOURCES

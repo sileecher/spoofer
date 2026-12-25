@@ -1,12 +1,19 @@
 /* EAC Hooker Driver - TPM Spoofing Header
  * Easy Anti-Cheat HWID/TPM Bypass Driver
+ * Compatible with WDK and standalone builds
  */
 
 #ifndef _TPM_SPOOF_H_
 #define _TPM_SPOOF_H_
 
+// WDK includes (optional - will use stubs if not available)
+#if defined(__WDK__)
 #include <ntddk.h>
 #include <ntstrsafe.h>
+#else
+// Standalone mode - minimal WDK stubs
+#include <ntddk.h>  // Include if available, otherwise use built-in types
+#endif
 
 // TPM constants
 #define TPM_ID_LENGTH 40

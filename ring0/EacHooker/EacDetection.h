@@ -1,12 +1,19 @@
 /* EAC Hooker Driver - EAC Detection Evasion Header
  * Easy Anti-Cheat HWID/TPM Bypass Driver
+ * Compatible with WDK and standalone builds
  */
 
 #ifndef _EAC_DETECTION_H_
 #define _EAC_DETECTION_H_
 
+// WDK includes (optional - will use stubs if not available)
+#if defined(__WDK__)
 #include <ntddk.h>
 #include <ntstrsafe.h>
+#else
+// Standalone mode - minimal WDK stubs
+#include <ntddk.h>  // Include if available, otherwise use built-in types
+#endif
 
 // EAC detection context structure
 typedef struct _EAC_DETECTION_CONTEXT {

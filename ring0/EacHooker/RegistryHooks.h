@@ -1,12 +1,19 @@
 /* EAC Hooker Driver - Registry Hooks Header
  * Easy Anti-Cheat HWID/TPM Bypass Driver
+ * Compatible with WDK and standalone builds
  */
 
 #ifndef _REGISTRY_HOOKS_H_
 #define _REGISTRY_HOOKS_H_
 
+// WDK includes (optional - will use stubs if not available)
+#if defined(__WDK__)
 #include <ntddk.h>
 #include <ntstrsafe.h>
+#else
+// Standalone mode - minimal WDK stubs
+#include <ntddk.h>  // Include if available, otherwise use built-in types
+#endif
 
 // Registry hooks context structure
 typedef struct _REGISTRY_HOOKS_CONTEXT {

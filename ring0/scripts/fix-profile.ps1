@@ -24,6 +24,9 @@ if (Test-Path $profilePath) {
     Write-Host "========================================" -ForegroundColor Cyan
     Write-Host "  Profile Check Complete" -ForegroundColor Cyan
     Write-Host "========================================" -ForegroundColor Cyan
+    Write-Host ""
+    Write-Host "PowerShell Version: $($PSVersionTable.PSVersion)" -ForegroundColor Green
+    Write-Host "Execution Policy: $((Get-ExecutionPolicy -Scope Process).ToString())" -ForegroundColor Green
 } else {
     Write-Host "[!] Profile not found: $profilePath" -ForegroundColor Yellow
     Write-Host "[!] Creating sample profile..." -ForegroundColor Cyan
