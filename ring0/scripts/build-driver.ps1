@@ -157,7 +157,14 @@ Write-Host "[+] Copying driver files..." -ForegroundColor Cyan
 $sysFile = Join-Path $BinDir "EacHooker.sys"
 if (Test-Path $sysFile) {
     Copy-Item $sysFile $DriverDir -Force
-    Write-Host "[+] Driver binary copied: EacHooker.sys" -ForegroundColor Green
+    Write-Host "[+] Driver binary copied: EacHooker.sys -> $DriverDir" -ForegroundColor Green
+    
+    # Also copy to System32\drivers for easy installation
+    $system32DriverPath = "$env:SystemRoot\System32\drivers"
+    if (Test-Path $system32DriverPath) {
+        Copy-Item $sysFile "$system32DriverPath\EacHooker.sys" -Force
+        Write-Host "[+] Driver binary copied to System32\drivers" -ForegroundColor Green
+    }
 } else {
     Write-Host "[!] Driver binary not found: EacHooker.sys" -ForegroundColor Yellow
 }
@@ -166,14 +173,14 @@ if (Test-Path $sysFile) {
 $infFile = Join-Path $BinDir "EacHooker.inf"
 if (Test-Path $infFile) {
     Copy-Item $infFile $DriverDir -Force
-    Write-Host "[+] INF file copied: EacHooker.inf" -ForegroundColor Green
+    Write-Host "[+] INF file copied: EacHooker.inf -> $DriverDir" -ForegroundColor Green
 }
 
 # Copy .cat file (if signed)
 $catFile = Join-Path $BinDir "EacHooker.cat"
 if (Test-Path $catFile) {
     Copy-Item $catFile $DriverDir -Force
-    Write-Host "[+] Catalog file copied: EacHooker.cat" -ForegroundColor Green
+    Write-Host "[+] Catalog file copied: EacHooker.cat -> $DriverDir" -ForegroundColor Green
 }
 
 # Sign driver if requested

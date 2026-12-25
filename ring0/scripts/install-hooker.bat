@@ -60,6 +60,7 @@ if not exist "%SystemRoot%\System32\drivers" (
 
 :: Copy driver binary
 :: Try multiple possible locations for the driver binary
+:: Updated to look in output\driver\ (MSBuild default output)
 set "DRIVER_SOURCE="
 if exist "%~dp0bin\EacHooker.sys" (
     set "DRIVER_SOURCE=%~dp0bin\EacHooker.sys"
@@ -69,6 +70,14 @@ if exist "%~dp0bin\EacHooker.sys" (
     set "DRIVER_SOURCE=%~dp0%DRIVER_NAME%.sys"
 ) else if exist "%~dp0..\EacHooker\bin\EacHooker.sys" (
     set "DRIVER_SOURCE=%~dp0..\EacHooker\bin\EacHooker.sys"
+) else if exist "%~dp0..\EacHooker\driver\EacHooker.sys" (
+    set "DRIVER_SOURCE=%~dp0..\EacHooker\driver\EacHooker.sys"
+) else if exist "%~dp0..\EacHooker\output\driver\EacHooker.sys" (
+    set "DRIVER_SOURCE=%~dp0..\EacHooker\output\driver\EacHooker.sys"
+) else if exist "%~dp0..\..\output\driver\EacHooker.sys" (
+    set "DRIVER_SOURCE=%~dp0..\..\output\driver\EacHooker.sys"
+) else if exist "%~dp0..\..\..\output\driver\EacHooker.sys" (
+    set "DRIVER_SOURCE=%~dp0..\..\..\output\driver\EacHooker.sys"
 )
 
 if defined DRIVER_SOURCE (
