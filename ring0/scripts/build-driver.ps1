@@ -70,11 +70,26 @@ New-Item -ItemType Directory -Path $DriverDir -Force | Out-Null
 
 # Build using MSBuild
 $vswherePath = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+$msbuildPath = $null
+
 if (Test-Path $vswherePath) {
-    $msbuildPath = & $vswherePath -latest -products * -requires Microsoft.Component.MSBuild -find MSBuild\Current\Bin\MSBuild.exe
+    $vsInstances = & $vswherePath -latest -products * -requires Microsoft.Component.MSBuild -find MSBuild\Current\Bin\MSBuild.exe
+    if ($vsInstances -and $vsInstances -is [string]) {
+        $msbuildPath = $vsInstances
+    }
 } else {
-    $msbuildPath = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\2022\BuildTools\MSBuild\Current\Bin\MSBuild.exe"
+    Write-Host "[!] vswhere.exe not found, using default MSBuild path" -ForegroundColor Yellow
 }
+
+# Fallback MSBuild path
+if (-not $msbuildPath -or -not (Test-Path $msbuildPath)) {
+    $msbuildPath = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\2022\BuildTools\MSBuild\Current\Bin\MSBuild.exe"
+    if (-not (Test-Path $msbuildPath)) {
+        $msbuildPath = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\MSBuild.exe"
+    }
+}
+
+Write-Host "[+] MSBuild path: $msbuildPath" -ForegroundColor Cyan
 
 if (Test-Path $msbuildPath) {
     Write-Host "[+] Building solution: $SolutionPath" -ForegroundColor Green

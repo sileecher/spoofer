@@ -41,7 +41,7 @@ if (Get-Command cmake -ErrorAction SilentlyContinue) {
 }
 
 # Visual Studio kontrolü
-$vsPath = "${env:ProgramFiles}\Microsoft Visual Studio"
+$vsPath = "${env:ProgramFiles(x86)}\Microsoft Visual Studio"
 if (Test-Path $vsPath) {
     $vsInstances = Get-ChildItem $vsPath -Directory | Where-Object { $_.Name -match "20[0-9][0-9]" }
     if ($vsInstances) {
@@ -50,6 +50,14 @@ if (Test-Path $vsPath) {
     }
 } else {
     Write-Host "  [!] Visual Studio not found at $vsPath" -ForegroundColor Yellow
+}
+
+# MSBuild kontrolü (CMake için gerekli)
+$msbuildPath = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\2022\BuildTools\MSBuild\Current\Bin\MSBuild.exe"
+if (Test-Path $msbuildPath) {
+    Write-Host "  [OK] MSBuild found" -ForegroundColor Green
+} else {
+    Write-Host "  [!] MSBuild not found at $msbuildPath" -ForegroundColor Yellow
 }
 
 # Adım 2: Build klasörlerini hazırla
