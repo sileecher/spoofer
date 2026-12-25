@@ -1,0 +1,30 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Configure CMake",
+            "type": "shell",
+            "command": "cmake",
+            "args": ["-G", "Visual Studio 17 2022", "-A", "x64", "-S", ".", "-B", "build"],
+            "cwd": "${workspaceFolder}",
+            "group": {"kind": "build", "isDefault": true}
+        },
+        {
+            "label": "Build Driver",
+            "type": "shell",
+            "command": "cmake",
+            "args": ["--build", "build", "--config", "Release"],
+            "cwd": "${workspaceFolder}",
+            "dependsOn": "Configure CMake",
+            "group": "build"
+        },
+        {
+            "label": "Clean & Rebuild",
+            "type": "shell",
+            "command": "cmake",
+            "args": ["-E", "rm", "-rf", "build", "&&", "cmake", "-G", "Visual Studio 17 2022", "-A", "x64", "-S", ".", "-B", "build", "&&", "cmake", "--build", "build", "--config", "Release"],
+            "cwd": "${workspaceFolder}",
+            "group": "build"
+        }
+    ]
+}
