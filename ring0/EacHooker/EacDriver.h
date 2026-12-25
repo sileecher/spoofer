@@ -70,6 +70,12 @@ typedef NTSTATUS (NTAPI* PDRIVER_INITIALIZE)(PDRIVER_OBJECT DriverObject, PUNICO
 #define DRIVER_INITIALIZE DriverEntry
 #endif
 
+// Driver unload type
+#ifndef PDRIVER_UNLOAD
+typedef VOID (NTAPI* PDRIVER_UNLOAD)(PDRIVER_OBJECT DriverObject);
+#define DRIVER_UNLOAD PDRIVER_UNLOAD
+#endif
+
 // Null macro
 #ifndef NULL
 #define NULL ((PVOID)0)
@@ -84,6 +90,49 @@ typedef BOOLEAN* PBOOLEAN;
 #ifndef TRUE
 #define TRUE 1
 #define FALSE 0
+#endif
+
+// Object attributes (for registry operations)
+#ifndef _OBJECT_ATTRIBUTES
+#define _OBJECT_ATTRIBUTES 1
+typedef struct _OBJECT_ATTRIBUTES {
+    ULONG Length;
+    HANDLE RootDirectory;
+    PUNICODE_STRING ObjectName;
+    ULONG Attributes;
+    PVOID SecurityDescriptor;
+    PVOID SecurityQualityOfService;
+} OBJECT_ATTRIBUTES, *POBJECT_ATTRIBUTES;
+#endif
+
+#ifndef InitializeObjectAttributes
+#define InitializeObjectAttributes( p, n, a, r, s ) { \
+    (p)->Length = sizeof(OBJECT_ATTRIBUTES);          \
+    (p)->RootDirectory = r;                           \
+    (p)->Attributes = a;                              \
+    (p)->ObjectName = n;                              \
+    (p)->SecurityDescriptor = s;                      \
+    (p)->SecurityQualityOfService = NULL;             \
+}
+#endif
+
+// DbgPrint for debugging
+#ifndef DbgPrint
+#define DbgPrint(fmt, ...) printf(fmt, ##__VA_ARGS__)
+#endif
+
+// RtlZeroMemory for memory zeroing
+#ifndef RtlZeroMemory
+#define RtlZeroMemory(p, s) memset((p), 0, (s))
+#endif
+
+// RtlInitUnicodeString for unicode string initialization
+#ifndef RtlInitUnicodeString
+#define RtlInitUnicodeString(p, s) do { \
+    (p)->Length = 0;                      \
+    (p)->MaximumLength = 0;               \
+    (p)->Buffer = (PWSTR)(s);             \
+} while(0)
 #endif
 
 #endif // __WDK__

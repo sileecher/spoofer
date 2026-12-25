@@ -12,8 +12,69 @@
 #include <ntstrsafe.h>
 #else
 // Standalone mode - minimal WDK stubs
-#include <ntddk.h>  // Include if available, otherwise use built-in types
+// ntddk.h will be included via EacDriver.h which provides stubs
 #endif
+
+// Basic includes for standalone mode
+#if !defined(__WDK__) && !defined(_EAC_DRIVER_H_)
+// If EacDriver.h hasn't been included yet, include minimal stubs
+#ifndef NTSTATUS
+typedef LONG NTSTATUS;
+#define NT_SUCCESS(Status) (((NTSTATUS)(Status)) >= 0)
+#define STATUS_SUCCESS ((NTSTATUS)0x00000000L)
+#define STATUS_UNSUCCESSFUL ((NTSTATUS)0xC0000001L)
+#endif
+
+#ifndef PDRIVER_OBJECT
+typedef struct _DRIVER_OBJECT* PDRIVER_OBJECT;
+#endif
+
+#ifndef PDEVICE_OBJECT
+typedef struct _DEVICE_OBJECT* PDEVICE_OBJECT;
+#endif
+
+#ifndef PIRP
+typedef struct _IRP* PIRP;
+#endif
+
+#ifndef UNICODE_STRING
+typedef struct _UNICODE_STRING {
+    USHORT Length;
+    USHORT MaximumLength;
+    PWSTR Buffer;
+} UNICODE_STRING, *PUNICODE_STRING;
+#endif
+
+#ifndef PUNICODE_STRING
+typedef UNICODE_STRING* PUNICODE_STRING;
+#endif
+
+#ifndef PDRIVER_INITIALIZE
+typedef NTSTATUS (NTAPI* PDRIVER_INITIALIZE)(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath);
+#endif
+
+#ifndef NTAPI
+#define NTAPI __stdcall
+#endif
+
+#ifndef NULL
+#define NULL ((PVOID)0)
+#endif
+
+#ifndef BOOLEAN
+typedef UCHAR BOOLEAN;
+#define TRUE 1
+#define FALSE 0
+#endif
+
+#ifndef RtlZeroMemory
+#define RtlZeroMemory(p, s) memset((p), 0, (s))
+#endif
+
+#ifndef DbgPrint
+#define DbgPrint(fmt, ...) printf(fmt, ##__VA_ARGS__)
+#endif
+#endif // !__WDK__ && !defined(_EAC_DRIVER_H_)
 
 // HWID constants
 #define HWID_LENGTH 32

@@ -12,7 +12,7 @@
 #include <ntstrsafe.h>
 #else
 // Standalone mode - minimal WDK stubs
-#include <ntddk.h>  // Include if available, otherwise use built-in types
+// ntddk.h will be included via EacDriver.h which provides stubs
 #endif
 
 // TPM constants

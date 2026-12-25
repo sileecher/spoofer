@@ -1,12 +1,77 @@
-/* EAC Hooker Driver - Main Driver Header
+/* EAC Hooker Driver - Main Driver Source
  * Easy Anti-Cheat HWID/TPM Bypass Driver
+ * Compatible with WDK and standalone builds
  */
 
-#ifndef _EAC_DRIVER_H_
-#define _EAC_DRIVER_H_
+#include "EacDriver.h"
 
+// WDK includes (optional - will use stubs if not available)
+#if defined(__WDK__)
 #include <ntddk.h>
 #include <ntstrsafe.h>
+#else
+// Standalone mode - provide minimal stubs for common WDK types
+
+// Basic types if not defined
+#ifndef NTSTATUS
+typedef LONG NTSTATUS;
+#endif
+
+#ifndef NT_SUCCESS
+#define NT_SUCCESS(Status) (((NTSTATUS)(Status)) >= 0)
+#endif
+
+#ifndef STATUS_SUCCESS
+#define STATUS_SUCCESS ((NTSTATUS)0x00000000L)
+#endif
+
+#ifndef STATUS_UNSUCCESSFUL
+#define STATUS_UNSUCCESSFUL ((NTSTATUS)0xC0000001L)
+#endif
+
+// Function return type
+#ifndef NTAPI
+#define NTAPI __stdcall
+#endif
+
+// Boolean
+#ifndef BOOLEAN
+typedef UCHAR BOOLEAN;
+typedef BOOLEAN* PBOOLEAN;
+#endif
+
+#ifndef TRUE
+#define TRUE 1
+#define FALSE 0
+#endif
+
+// Null macro
+#ifndef NULL
+#define NULL ((PVOID)0)
+#endif
+
+// IRP type
+#ifndef IRP
+typedef struct _IRP* PIRP;
+#endif
+
+// Device object
+#ifndef DEVICE_OBJECT
+typedef struct _DEVICE_OBJECT* PDEVICE_OBJECT;
+#endif
+
+// Driver object
+#ifndef DRIVER_OBJECT
+typedef struct _DRIVER_OBJECT* PDRIVER_OBJECT;
+#endif
+
+// IO stack location
+#ifndef IO_STACK_LOCATION
+typedef struct _IO_STACK_LOCATION* PIO_STACK_LOCATION;
+#endif
+
+#endif // __WDK__
+
 #include "HwidSpoof.h"
 #include "TpmSpoof.h"
 #include "EacDetection.h"
