@@ -10,6 +10,7 @@
 #if defined(__WDK__)
 #include <ntddk.h>
 #include <ntstrsafe.h>
+#include <ntdef.h>
 #else
 // Standalone mode - provide minimal stubs for common WDK types
 
@@ -30,16 +31,94 @@ typedef LONG NTSTATUS;
 #define STATUS_UNSUCCESSFUL ((NTSTATUS)0xC0000001L)
 #endif
 
+#ifndef STATUS_BUFFER_OVERFLOW
+#define STATUS_BUFFER_OVERFLOW ((NTSTATUS)0x8000000EL)
+#endif
+
+#ifndef STATUS_BUFFER_TOO_SMALL
+#define STATUS_BUFFER_TOO_SMALL ((NTSTATUS)0x80000005L)
+#endif
+
+#ifndef STATUS_OBJECT_NAME_NOT_FOUND
+#define STATUS_OBJECT_NAME_NOT_FOUND ((NTSTATUS)0x8000000DL)
+#endif
+
+#ifndef STATUS_INFO_LENGTH_MISMATCH
+#define STATUS_INFO_LENGTH_MISMATCH ((NTSTATUS)0xC0000004L)
+#endif
+
 #ifndef PDRIVER_OBJECT
 typedef struct _DRIVER_OBJECT* PDRIVER_OBJECT;
+#endif
+
+#ifndef DRIVER_OBJECT
+typedef struct _DRIVER_OBJECT {
+    SHORT Type;
+    SHORT Size;
+    PDRIVER_OBJECT NextDriver;
+    PDRIVER_INITIALIZE DriverInit;
+    PDRIVER_UNLOAD DriverUnload;
+    PVOID MajorFunction[28];
+    ULONG LowStackQuantity;
+    ULONG CommonBuffer[2];
+    PVOID DeviceObject;
+    ULONG Flags;
+    PVOID DriverStart;
+    ULONG DriverSize;
+    PVOID DriverSection;
+    PVOID DriverExtension;
+    UNICODE_STRING DriverName;
+    PUNICODE_STRING HardwareDatabase;
+    PVOID FastIoDispatch;
+    PVOID DriverInitStart;
+    ULONG DriverInitSize;
+    PVOID CalloutList;
+} DRIVER_OBJECT, *PDRIVER_OBJECT;
 #endif
 
 #ifndef PDEVICE_OBJECT
 typedef struct _DEVICE_OBJECT* PDEVICE_OBJECT;
 #endif
 
+#ifndef DEVICE_OBJECT
+typedef struct _DEVICE_OBJECT {
+    SHORT Type;
+    USHORT Size;
+    LONG ReferenceCount;
+    PDRIVER_OBJECT DriverObject;
+    PDEVICE_OBJECT NextDevice;
+    PDEVICE_OBJECT AttachedDevice;
+    PIRP CurrentIrp;
+    PIO_STACK_LOCATION CurrentStackLocation;
+    ULONG Flags;
+    PVOID DeviceExtension;
+    ULONG DeviceType;
+    CCHAR StackSize;
+    ULONG ForegroundPriority;
+    ULONG BackgroundPriority;
+    ULONG Priority;
+    PUNICODE_STRING DeviceName;
+    PUNICODE_STRING DeviceTypeName;
+} DEVICE_OBJECT, *PDEVICE_OBJECT;
+#endif
+
 #ifndef PIRP
 typedef struct _IRP* PIRP;
+#endif
+
+#ifndef IRP
+typedef struct _IRP {
+    SHORT Type;
+    USHORT Size;
+    PIRP NextIrp;
+    PDEVICE_OBJECT DeviceObject;
+    PIRP Context;
+    ULONG Flags;
+    PIO_STACK_LOCATION StackLocation[8];
+    PVOID Buffer;
+    NTSTATUS Status;
+    PVOID Information;
+} IRP, *PIRP;
 #endif
 
 #ifndef UNICODE_STRING
@@ -52,6 +131,10 @@ typedef struct _UNICODE_STRING {
 
 #ifndef PUNICODE_STRING
 typedef UNICODE_STRING* PUNICODE_STRING;
+#endif
+
+#ifndef PCUNICODE_STRING
+typedef const UNICODE_STRING* PCUNICODE_STRING;
 #endif
 
 // Function return type
@@ -92,6 +175,82 @@ typedef BOOLEAN* PBOOLEAN;
 #define FALSE 0
 #endif
 
+// HANDLE type
+#ifndef HANDLE
+typedef PVOID HANDLE;
+typedef HANDLE* PHANDLE;
+#endif
+
+// UCHAR, ULONG, USHORT, PVOID, PWSTR definitions
+#ifndef UCHAR
+typedef unsigned char UCHAR;
+#endif
+
+#ifndef ULONG
+typedef unsigned long ULONG;
+#endif
+
+#ifndef USHORT
+typedef unsigned short USHORT;
+#endif
+
+#ifndef PVOID
+typedef void* PVOID;
+#endif
+
+#ifndef PWSTR
+typedef WCHAR* PWSTR;
+#endif
+
+#ifndef WCHAR
+typedef wchar_t WCHAR;
+#endif
+
+// Pointer definitions
+#ifndef PCHAR
+typedef char* PCHAR;
+#endif
+
+#ifndef PULONG
+typedef ULONG* PULONG;
+#endif
+
+#ifndef PUSHORT
+typedef USHORT* PUSHORT;
+#endif
+
+#ifndef PBOOLEAN
+typedef BOOLEAN* PBOOLEAN;
+#endif
+
+// ACCESS_MASK for registry operations
+#ifndef ACCESS_MASK
+typedef ULONG ACCESS_MASK;
+#endif
+
+#ifndef KEY_READ
+#define KEY_READ 0x20019
+#define KEY_WRITE 0x20006
+#define KEY_ALL_ACCESS 0x2003F
+#endif
+
+// Pool allocation flags (if not from WDK)
+#ifndef POOL_FLAG_NON_PAGED
+#define POOL_FLAG_NON_PAGED 0x00000000
+#endif
+
+#ifndef POOL_FLAG_PAGED
+#define POOL_FLAG_PAGED 0x00000001
+#endif
+
+#ifndef POOL_FLAG_WRITE
+#define POOL_FLAG_WRITE 0x20000000
+#endif
+
+#ifndef POOL_FLAG_CRITICAL
+#define POOL_FLAG_CRITICAL 0x00000002
+#endif
+
 // Object attributes (for registry operations)
 #ifndef _OBJECT_ATTRIBUTES
 #define _OBJECT_ATTRIBUTES 1
@@ -118,7 +277,19 @@ typedef struct _OBJECT_ATTRIBUTES {
 
 // DbgPrint for debugging
 #ifndef DbgPrint
-#define DbgPrint(fmt, ...) printf(fmt, ##__VA_ARGS__)
+#ifdef __WDK__
+#define DbgPrint(fmt, ...) kprintf(fmt, ##__VA_ARGS__)
+#else
+// Fallback for standalone builds
+__inline void DbgPrint(const char* fmt, ...) {
+    // Simplified DbgPrint implementation
+    va_list args;
+    va_start(args, fmt);
+    // In real driver, this would go to debug output
+    (void)fmt;
+    (void)args;
+}
+#endif
 #endif
 
 // RtlZeroMemory for memory zeroing
@@ -129,10 +300,84 @@ typedef struct _OBJECT_ATTRIBUTES {
 // RtlInitUnicodeString for unicode string initialization
 #ifndef RtlInitUnicodeString
 #define RtlInitUnicodeString(p, s) do { \
-    (p)->Length = 0;                      \
-    (p)->MaximumLength = 0;               \
+    (p)->Length = (USHORT)wcslen(s) * sizeof(WCHAR); \
+    (p)->MaximumLength = (USHORT)(wcslen(s) + 1) * sizeof(WCHAR); \
     (p)->Buffer = (PWSTR)(s);             \
 } while(0)
+#endif
+
+// ExAllocatePool2 for pool allocation (standalone stub)
+#ifndef ExAllocatePool2
+PVOID NTAPI ExAllocatePool2(ULONG PoolFlags, SIZE_T NumberOfBytes, ULONG Tag);
+#endif
+
+#ifndef ExFreePool
+#ifdef __WDK__
+#define ExFreePool(p) ExFreePoolWithTag((p), 0)
+#else
+#define ExFreePool(p) free((p))
+#endif
+#endif
+
+// malloc/free stubs for standalone builds
+#ifndef __WDK__
+#include <stdlib.h>
+#include <string.h>
+#define malloc(s) malloc(s)
+#define free(p) free(p)
+#define calloc(n, s) calloc(n, s)
+#define realloc(p, s) realloc((p), (s))
+#endif
+
+// KeQueryPerformanceCounter for timing
+#ifndef KeQueryPerformanceCounter
+LARGE_INTEGER NTAPI KeQueryPerformanceCounter(VOID);
+#endif
+
+// Zw functions for registry operations
+#ifndef ZwOpenKey
+NTSTATUS NTAPI ZwOpenKey(PHANDLE KeyHandle, ACCESS_MASK DesiredAccess, POBJECT_ATTRIBUTES ObjectAttributes);
+#endif
+
+#ifndef ZwQueryValueKey
+NTSTATUS NTAPI ZwQueryValueKey(HANDLE KeyHandle, PUNICODE_STRING ValueName, KEY_VALUE_INFORMATION_CLASS KeyValueInformationClass, PVOID KeyValueInformation, ULONG Length, PULONG ResultLength);
+#endif
+
+#ifndef ZwClose
+NTSTATUS NTAPI ZwClose(HANDLE Handle);
+#endif
+
+// KEY_VALUE_PARTIAL_VALUE for registry value data
+#ifndef KEY_VALUE_PARTIAL_VALUE
+typedef struct _KEY_VALUE_PARTIAL_VALUE {
+    ULONG TitleIndex;
+    ULONG Type;
+    ULONG DataSize;
+    UCHAR Data[1];
+} KEY_VALUE_PARTIAL_VALUE, *PKEY_VALUE_PARTIAL_VALUE;
+#endif
+
+// KEY_VALUE_INFORMATION_CLASS
+#ifndef KEY_VALUE_INFORMATION_CLASS
+typedef enum _KEY_VALUE_INFORMATION_CLASS {
+    KeyValueBasicInformation,
+    KeyValueFullInformation,
+    KeyValuePartialInformation,
+    KeyValueFullInformationAlign64,
+    KeyValuePartialInformationAlign64,
+    KeyValueNameInformation,
+    KeyValueLocationInformation,
+    KeyValueDisassociateInformation,
+    KeyValueEntryInformation,
+    KeyValueEndOfInformation
+} KEY_VALUE_INFORMATION_CLASS;
+#endif
+
+// KEY_READ, KEY_WRITE, KEY_ALL_ACCESS
+#ifndef KEY_READ
+#define KEY_READ 0x20019
+#define KEY_WRITE 0x20006
+#define KEY_ALL_ACCESS 0x2003F
 #endif
 
 #endif // __WDK__

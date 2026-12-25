@@ -5,6 +5,12 @@
 
 #include "EacDriver.h"
 
+// Standard C includes for standalone builds
+#ifndef __WDK__
+#include <stdlib.h>
+#include <string.h>
+#endif
+
 // WDK includes (optional - will use stubs if not available)
 #if defined(__WDK__)
 #include <ntddk.h>
@@ -83,7 +89,69 @@ DRIVER_INITIALIZE DriverEntry;
 DRIVER_UNLOAD DriverUnload;
 
 // Driver object
-DRIVER_OBJECT* DriverObject = NULL;
+PDRIVER_OBJECT DriverObject = NULL;
+
+// Global context
+EAC_DRIVER_CONTEXT EacDriverContext;
+
+// ExAllocatePool2 stub for standalone builds
+#ifndef __WDK__
+PVOID NTAPI ExAllocatePool2(ULONG PoolFlags, SIZE_T NumberOfBytes, ULONG Tag)
+{
+    // Simplified pool allocation - in real driver this would use ntoskrnl
+    PVOID memory = malloc(NumberOfBytes);
+    if (memory) {
+        RtlZeroMemory(memory, NumberOfBytes);
+    }
+    return memory;
+}
+#endif
+
+// KeQueryPerformanceCounter stub
+#ifndef __WDK__
+LARGE_INTEGER NTAPI KeQueryPerformanceCounter(VOID)
+{
+    LARGE_INTEGER counter;
+    counter.QuadPart = 0;
+    // In real driver, this would call KeQueryPerformanceCounter
+    return counter;
+}
+#endif
+
+// ZwOpenKey stub
+#ifndef __WDK__
+NTSTATUS NTAPI ZwOpenKey(PHANDLE KeyHandle, ACCESS_MASK DesiredAccess, POBJECT_ATTRIBUTES ObjectAttributes)
+{
+    UNREFERENCED_PARAMETER(DesiredAccess);
+    *KeyHandle = (HANDLE)malloc(sizeof(HANDLE));
+    return STATUS_SUCCESS;
+}
+#endif
+
+// ZwQueryValueKey stub
+#ifndef __WDK__
+NTSTATUS NTAPI ZwQueryValueKey(HANDLE KeyHandle, PUNICODE_STRING ValueName, KEY_VALUE_INFORMATION_CLASS KeyValueInformationClass, PVOID KeyValueInformation, ULONG Length, PULONG ResultLength)
+{
+    UNREFERENCED_PARAMETER(KeyHandle);
+    UNREFERENCED_PARAMETER(ValueName);
+    UNREFERENCED_PARAMETER(KeyValueInformationClass);
+    UNREFERENCED_PARAMETER(KeyValueInformation);
+    UNREFERENCED_PARAMETER(Length);
+    UNREFERENCED_PARAMETER(ResultLength);
+    return STATUS_SUCCESS;
+}
+#endif
+
+// ZwClose stub
+#ifndef __WDK__
+NTSTATUS NTAPI ZwClose(HANDLE Handle)
+{
+    if (Handle) {
+        free(Handle);
+    }
+    return STATUS_SUCCESS;
+}
+#endif
 
 // Function prototypes
 NTSTATUS DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath);

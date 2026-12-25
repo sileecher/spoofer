@@ -131,12 +131,28 @@ Write-Host "[+] MSBuild path: $msbuildPath" -ForegroundColor Cyan
 if (Test-Path $msbuildPath) {
     Write-Host "[+] Building solution: $SolutionPath" -ForegroundColor Green
     
-    & $msbuildPath $SolutionPath `
-        "/p:Configuration=$Configuration" `
-        "/p:Platform=$Platform" `
-        "/p:OutDir=$BinDir\" `
-        "/p:IntDir=$OutputDir\obj\" `
+    # Determine if WDK is available for standalone vs full WDK builds
+    $useWdkStandalone = -not (Test-Path "${env:ProgramFiles}\Windows Kits\10\Include\10.0.*\ntddk.h")
+    
+    # Build properties
+    $buildProps = @(
+        "/p:Configuration=$Configuration",
+        "/p:Platform=$Platform",
+        "/p:OutDir=$BinDir\",
+        "/p:IntDir=$OutputDir\obj\",
         "/p:SignType=$($SignDriver ? 'Test' : 'None')"
+    )
+    
+    # Add WDK mode-specific properties
+    if ($useWdkStandalone) {
+        Write-Host "[+] Building in WDK standalone mode" -ForegroundColor Cyan
+        $buildProps += "/p:AdditionalOptions=/D__WDK_STANDALONE__=/D__WDK__=0"
+    } else {
+        Write-Host "[+] Building in WDK full mode" -ForegroundColor Cyan
+        $buildProps += "/p:AdditionalOptions=/D__WDK__=1"
+    }
+    
+    & $msbuildPath $SolutionPath @buildProps
     
     if ($LASTEXITCODE -eq 0) {
         Write-Host "[+] Build successful" -ForegroundColor Green

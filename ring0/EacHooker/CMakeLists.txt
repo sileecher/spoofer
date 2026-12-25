@@ -14,12 +14,14 @@ set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
 # Include WDK (try to find, but make optional for standalone builds)
-find_package(WDK QUIET)
+find_package(WDK QUIET OPTIONAL)
 if(WDK_FOUND)
     message(STATUS "[+] WDK found: ${WDK_DIR}")
+    add_compile_definitions(__WDK__=1)
 else()
     message(STATUS "[i] WDK not found - using standalone mode with stub headers")
-    add_compile_definitions(__WDK_STANDALONE__)
+    add_compile_definitions(__WDK_STANDALONE__=1)
+    add_compile_definitions(__WDK__=0)
 endif()
 
 # Source files
